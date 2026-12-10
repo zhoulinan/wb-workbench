@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // W 项目检查脚本：结构 + 语法体检
-const fs = require('fs');
-const path = require('path');
-const root = path.resolve(__dirname, '..');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const issues = [];
 const needDirs = ['docs/specs', 'docs/reviews', 'src', 'tests', 'tools', 'public/data/vocab_banks', '.shared/cache', '.shared/knowledge', '.local'];
 for (const d of needDirs) {

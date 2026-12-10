@@ -1,0 +1,13 @@
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  base: './',
+  build: {
+    // 单文件导出思路：导出时在浏览器端把 JS/CSS 内联进 HTML，
+    // 这里保持常规产物即可（导出逻辑不依赖 dist 结构）。
+    assetsInlineLimit: 1024 * 1024,
+  },
+  server: {
+    port: 5173,
+  },
+});
