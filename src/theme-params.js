@@ -41,6 +41,12 @@ export function defaultThemeParams(themeId) {
 /** 当前模板的默认 BGM（可被用户手动覆盖）。 */
 export function defaultBgmForTheme(themeId) { return getTheme(themeId).bgmId; }
 
+/** 当前模板的默认 BGM 强度（0-100）；恢复模板默认时与曲目一起回归。 */
+export function defaultBgmVolumeForTheme(themeId) {
+  const v = Number(getTheme(themeId).bgmVolume);
+  return Number.isFinite(v) ? Math.min(100, Math.max(0, Math.round(v))) : 50;
+}
+
 /**
  * 把用户覆盖值合并到模板默认值，并逐项做合法性收敛。
  * 非法值一律回落到模板默认，不做抛错（导出文件可能来自旧版本）。

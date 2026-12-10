@@ -5,6 +5,16 @@ import { scheduleBeats, BPM_OPTIONS } from '../beat/engine.js';
 import { BgmEngine } from '../bgm.js';
 import { resolveVoice } from '../voice.js';
 
+/** 音频提前排程量：播放时钟 0 点 = 音频时间轴起点，二者用同一 lead 对齐。 */
+const AUDIO_LEAD_MS = 50;
+
+/** AudioContext 的 resume/suspend/close 均返回 Promise；无音频设备或已关闭时
+ *  它们会以 InvalidStateError 拒绝，这里统一吞掉，避免无头/静音环境产生未处理拒绝。 */
+function ignoreRejection(p) {
+  if (p && typeof p.catch === 'function') p.catch(() => {});
+  return p;
+}
+
 /**
  * @param {object} opts
  *   words, bpm, loopCount, leadEnabled, followEnabled,
@@ -22,15 +32,21 @@ export class Player {
     this.t0 = 0;
     this.pausedAt = 0;
     this._uiTimer = null;
+    this._voiceTimers = new Set();
+    this._voiceQueue = [];
     this.bgm = null;
+    this._audioNodes = null;
   }
+
+  /** 播放时钟（可被测试替换，保证节拍驱动可复现）。 */
+  _now() { return performance.now(); }
 
   ensureAudio() {
     if (!this.audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) this.audioCtx = new AC();
     }
-    if (this.audioCtx && this.audioCtx.state === 'suspended') this.audioCtx.resume();
+    if (this.audioCtx && this.audioCtx.state === 'suspended') ignoreRejection(this.audioCtx.resume());
     return this.audioCtx;
   }
 
@@ -50,11 +66,15 @@ export class Player {
     const beatMs = tl.beatSec * 1000;
     this.playing = true;
     this.paused = false;
-    this.t0 = performance.now() - this.pausedAt;
+    this.pausedAt = 0;
+    // 画面/节拍时钟的 0 点 = 音频排程起点；两者共用 AUDIO_LEAD_MS，避免画面领先音频。
+    this.t0 = this._now() + AUDIO_LEAD_MS;
+    this._clearVoiceTimers();
+    this._voiceQueue = [];
 
     const ctx = this.audioCtx;
     if (ctx) {
-      const startTime = ctx.currentTime + 0.05;
+      const startTime = ctx.currentTime + AUDIO_LEAD_MS / 1000;
       this._audioNodes = [];
       tl.timeline.forEach(ev => {
         // 声部开关各自独立：关闭的声部不调度任何声音（节拍音 + 朗读）
@@ -79,10 +99,14 @@ export class Player {
         const role = first ? first.role : 'male';
         const voiceOn = role === 'male' ? this.opts.leadEnabled !== false : this.opts.followEnabled !== false;
         if (!voiceOn) return;
-        const t = startTime + entry.startBeat * tl.beatSec;
-        const delay = Math.max(0, (t - ctx.currentTime) * 1000);
-        setTimeout(() => this.speak(entry.word, role), delay);
+        this._voiceQueue.push({
+          word: entry.word,
+          role,
+          atMs: entry.startBeat * beatMs + AUDIO_LEAD_MS,
+          done: false,
+        });
       });
+      this._voiceQueue.forEach(item => this._scheduleVoice(item));
 
       // 程序化 BGM：loopStart/loopEnd 无缝循环，音量 0% 时门控关闭
       this.bgm = new BgmEngine({
@@ -95,16 +119,23 @@ export class Player {
       this.bgm.start(startTime);
     }
 
-    const tick = () => {
-      if (!this.playing || this.paused) return;
-      const elapsed = performance.now() - this.t0;
-      const cur = Math.floor(elapsed / beatMs);
-      if (cur >= tl.timeline.length) {
-        this.stop();
-        this.opts.onEnd && this.opts.onEnd();
-        return;
-      }
-      const ev = tl.timeline[cur];
+    this._uiTimer = setTimeout(() => this._tick(), AUDIO_LEAD_MS);
+  }
+
+  /** 按播放时钟推进：绝对拍 → beatTimeline 索引，补白拍同样属于播放时长。 */
+  _tick() {
+    if (!this.playing || this.paused || !this.timeline) return;
+    const tl = this.timeline;
+    const beatMs = tl.beatSec * 1000;
+    const elapsed = Math.max(0, this._now() - this.t0);
+    const cur = Math.floor(elapsed / beatMs);
+    if (cur >= tl.totalBeats) {
+      this.stop();
+      this.opts.onEnd && this.opts.onEnd();
+      return;
+    }
+    const ev = (tl.beatTimeline && tl.beatTimeline[cur]) || tl.timeline[cur];
+    if (ev) {
       this.opts.onFrame && this.opts.onFrame({
         currentIndex: ev.entryIndex,
         currentCell: ev.cell,
@@ -112,17 +143,37 @@ export class Player {
         role: ev.role,
         absoluteBeat: ev.absoluteBeat,
         word: ev.word,
+        isSyllable: ev.isSyllable !== false,
       });
-      this._uiTimer = setTimeout(tick, beatMs - (elapsed % beatMs));
-    };
-    tick();
+    }
+    const next = beatMs - (elapsed % beatMs);
+    this._uiTimer = setTimeout(() => this._tick(), Math.max(1, next));
+  }
+
+  _scheduleVoice(item) {
+    if (item.done) return;
+    const delay = Math.max(0, item.atMs - (this._now() - this.t0));
+    const id = setTimeout(() => {
+      this._voiceTimers.delete(id);
+      if (!this.playing || this.paused) return;
+      item.done = true;
+      this.speak(item.word, item.role);
+    }, delay);
+    this._voiceTimers.add(id);
+  }
+
+  _clearVoiceTimers() {
+    this._voiceTimers.forEach(id => clearTimeout(id));
+    this._voiceTimers.clear();
   }
 
   /** 当前视觉相位（rAF 动画用）。 */
   phase() {
-    const now = performance.now();
+    const now = this._now();
     const beatMs = this.timeline ? this.timeline.beatSec * 1000 : 500;
-    const elapsed = this.playing && !this.paused ? now - this.t0 : (this.paused ? this.pausedAt : 0);
+    let elapsed = 0;
+    if (this.paused) elapsed = Math.max(0, this.pausedAt);
+    else if (this.playing) elapsed = Math.max(0, now - this.t0);
     return { time: now, beatPhase: (elapsed % beatMs) / beatMs };
   }
 
@@ -161,51 +212,37 @@ export class Player {
   pause() {
     if (!this.playing || this.paused) return;
     this.paused = true;
-    this.pausedAt = performance.now() - this.t0;
+    this.pausedAt = Math.max(0, this._now() - this.t0);
     if (this._uiTimer) { clearTimeout(this._uiTimer); this._uiTimer = null; }
-    try { speechSynthesis.pause(); } catch (e) {}
-    if (this.audioCtx) this.audioCtx.suspend();
+    // 挂起的朗读定时器必须清掉；当前朗读也取消，恢复时只补排暂停点之后的条目。
+    this._clearVoiceTimers();
+    try { speechSynthesis.cancel(); } catch (e) {}
+    if (this.audioCtx) ignoreRejection(this.audioCtx.suspend());
   }
 
   resume() {
     if (!this.playing || !this.paused) return;
     this.paused = false;
-    this.t0 = performance.now() - this.pausedAt;
-    if (this.audioCtx) this.audioCtx.resume();
-    try { speechSynthesis.resume(); } catch (e) {}
-    const beatMs = this.timeline.beatSec * 1000;
-    const tick = () => {
-      if (!this.playing || this.paused) return;
-      const elapsed = performance.now() - this.t0;
-      const cur = Math.floor(elapsed / beatMs);
-      if (cur >= this.timeline.timeline.length) {
-        this.stop();
-        this.opts.onEnd && this.opts.onEnd();
-        return;
-      }
-      const ev = this.timeline.timeline[cur];
-      this.opts.onFrame && this.opts.onFrame({
-        currentIndex: ev.entryIndex,
-        currentCell: ev.cell,
-        currentSyllableIndex: ev.syllableIndex,
-        role: ev.role,
-        absoluteBeat: ev.absoluteBeat,
-        word: ev.word,
-      });
-      this._uiTimer = setTimeout(tick, beatMs - (elapsed % beatMs));
-    };
-    tick();
+    this.t0 = this._now() - this.pausedAt;
+    if (this.audioCtx) ignoreRejection(this.audioCtx.resume());
+    // 只补排暂停点之后、尚未朗读的条目：不重复触发已读过的词。
+    this._voiceQueue
+      .filter(item => !item.done && item.atMs > this.pausedAt)
+      .forEach(item => this._scheduleVoice(item));
+    this._tick();
   }
 
   stop() {
     this.playing = false;
     this.paused = false;
     if (this._uiTimer) { clearTimeout(this._uiTimer); this._uiTimer = null; }
+    this._clearVoiceTimers();
+    this._voiceQueue = [];
     if (this.bgm) { this.bgm.stop(); this.bgm = null; }
     this._audioNodes && this._audioNodes.forEach(n => { try { n.stop(); } catch (e) {} });
     this._audioNodes = null;
     try { speechSynthesis.cancel(); } catch (e) {}
-    if (this.audioCtx) { try { this.audioCtx.close(); } catch (e) {} this.audioCtx = null; }
+    if (this.audioCtx) { try { ignoreRejection(this.audioCtx.close()); } catch (e) {} this.audioCtx = null; }
     this.timeline = null;
     this.pausedAt = 0;
   }

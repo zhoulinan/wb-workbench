@@ -17,6 +17,7 @@ export const THEMES = [
     accent: '#e8952a',
     bgmLabel: '阳光跳跃',
     bgmId: 'sunny-bounce',
+    bgmVolume: 50,
     params: {
       borderShape: 'rounded', lineStyle: 'solid', lineWidth: 6,
       background: 'gradient', effects: 55,
@@ -38,6 +39,7 @@ export const THEMES = [
     accent: '#b44dff',
     bgmLabel: '星际律动',
     bgmId: 'cosmic-pulse',
+    bgmVolume: 50,
     params: {
       borderShape: 'rounded', lineStyle: 'dashed', lineWidth: 8,
       background: 'stars', effects: 70,
@@ -59,6 +61,7 @@ export const THEMES = [
     accent: '#555',
     bgmLabel: '温柔晨读',
     bgmId: 'gentle-morning',
+    bgmVolume: 40,
     params: {
       borderShape: 'rounded', lineStyle: 'dotted', lineWidth: 4,
       background: 'grid', effects: 35,
@@ -80,6 +83,7 @@ export const THEMES = [
     accent: '#22a5c4',
     bgmLabel: '欢乐节拍',
     bgmId: 'happy-beat',
+    bgmVolume: 55,
     params: {
       borderShape: 'wave', lineStyle: 'solid', lineWidth: 10,
       background: 'gradient', effects: 60,
@@ -101,6 +105,7 @@ export const THEMES = [
     accent: '#ff3366',
     bgmLabel: '专注模式',
     bgmId: 'focus-mode',
+    bgmVolume: 50,
     params: {
       borderShape: 'rounded', lineStyle: 'solid', lineWidth: 5,
       background: 'grid', effects: 80,
@@ -122,6 +127,7 @@ export const THEMES = [
     accent: '#00e5a0',
     bgmLabel: '原始律动',
     bgmId: 'primal-groove',
+    bgmVolume: 45,
     params: {
       borderShape: 'rounded', lineStyle: 'dotted', lineWidth: 7,
       background: 'grid', effects: 65,

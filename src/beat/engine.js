@@ -59,7 +59,12 @@ export function beatLayout(syllables) {
  *     loop:number
  *   }>,
  *   timeline: Array<{absoluteBeat:number, entryIndex:number, syllableIndex:number,
- *                    cell:number, role:'male'|'female', word:string, isLast:boolean}>
+ *                    cell:number, role:'male'|'female', word:string, isLast:boolean}>,
+ *   beatTimeline: Array<{absoluteBeat:number, entryIndex:number, syllableIndex:number,
+ *                        cell:number, role:'male'|'female', word:string,
+ *                        isSyllable:boolean, isLast:boolean}>
+ *     // 长度恒等于 totalBeats：播放器按绝对拍索引，不再用音节事件数当拍数。
+ *     // 音节拍 isSyllable=true；词的补白拍 isSyllable=false 且停在该词最后一个音节上。
  * }}
  * 起始拍 = 前面所有词拍数之和；四宫格 cell = 每词独立洗牌 0-3 后按音节序取模。
  * 领读/跟读交替：偶数绝对拍 male（领读），奇数绝对拍 female（跟读）。
@@ -73,6 +78,7 @@ export function scheduleBeats(words, opts) {
 
   const entries = [];
   const timeline = [];
+  const beatTimeline = [];
   let cursor = 0; // 当前绝对拍
 
   for (let loop = 0; loop < loopCount; loop++) {
@@ -101,6 +107,23 @@ export function scheduleBeats(words, opts) {
           isLast: loop === loopCount - 1 && i === words.length - 1 && s === syllables - 1,
         });
       }
+      // 逐拍映射：长度 = 该词拍数（4 或 8）。音节拍对应各自音节事件，
+      // 补白拍沿用最后一个音节（画面保持在该词，直到下一词开始）。
+      for (let b = 0; b < beats; b++) {
+        const absoluteBeat = startBeat + b;
+        const syllableIndex = Math.min(b, syllables - 1);
+        const isSyllable = b < syllables;
+        beatTimeline.push({
+          absoluteBeat,
+          entryIndex: i,
+          syllableIndex,
+          cell: cells[syllableIndex],
+          role: absoluteBeat % 2 === 0 ? 'male' : 'female',
+          word: item.word,
+          isSyllable,
+          isLast: isSyllable && loop === loopCount - 1 && i === words.length - 1 && syllableIndex === syllables - 1,
+        });
+      }
       entries.push({
         index: i,
         word: item.word,
@@ -124,6 +147,7 @@ export function scheduleBeats(words, opts) {
     loopCount,
     entries,
     timeline,
+    beatTimeline,
   };
 }
 

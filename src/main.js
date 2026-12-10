@@ -1,7 +1,7 @@
 // 工作台主界面：三栏布局 + 高级参数微调 + BGM + TTS 声音选择。
 import { estimateSyllables, effectiveSyllables, beatLayout, scheduleBeats, BPM_OPTIONS, SPEED_LABELS } from './beat/engine.js';
 import { THEMES, getTheme } from './themes.js';
-import { defaultThemeParams, normalizeThemeParams, defaultBgmForTheme, BORDER_SHAPES, LINE_STYLES, BACKGROUND_TYPES } from './theme-params.js';
+import { defaultThemeParams, normalizeThemeParams, defaultBgmForTheme, defaultBgmVolumeForTheme, BORDER_SHAPES, LINE_STYLES, BACKGROUND_TYPES } from './theme-params.js';
 import { BGM_TRACKS, getTrack } from './bgm.js';
 import { listEnglishVoices, groupVoices, pickDefaultVoice } from './voice.js';
 import { renderFrame } from './render/renderer.js';
@@ -16,7 +16,7 @@ const state = {
   themeId: THEMES[0].id,
   themeParams: defaultThemeParams(THEMES[0].id),
   bgmId: defaultBgmForTheme(THEMES[0].id),
-  bgmVolume: 50,
+  bgmVolume: defaultBgmVolumeForTheme(THEMES[0].id),
   leadVoice: '',
   followVoice: '',
   voices: [],
@@ -282,9 +282,13 @@ function setTheme(id) {
   state.themeId = id;
   state.themeParams = defaultThemeParams(id);
   state.bgmId = defaultBgmForTheme(id);
+  state.bgmVolume = defaultBgmVolumeForTheme(id);
   themeRow.querySelectorAll('.theme-btn').forEach(x => x.classList.toggle('active', x.dataset.theme === id));
   syncControls();
-  if (player) player.setBgmTrack(state.bgmId);
+  if (player) {
+    player.setBgmTrack(state.bgmId);
+    player.setBgmVolume(state.bgmVolume);
+  }
 }
 
 // ---------- 高级参数微调面板 ----------
@@ -314,8 +318,13 @@ $('#rngEffects').addEventListener('input', e => onParamChange('effects', Number(
 $('#btnResetTheme').addEventListener('click', () => {
   state.themeParams = defaultThemeParams(state.themeId);
   state.bgmId = defaultBgmForTheme(state.themeId);
+  // 恢复该模板默认必须同时回滚 BGM 强度，并由 syncControls 同步滑杆与数值标签
+  state.bgmVolume = defaultBgmVolumeForTheme(state.themeId);
   syncControls();
-  if (player) player.setBgmTrack(state.bgmId);
+  if (player) {
+    player.setBgmTrack(state.bgmId);
+    player.setBgmVolume(state.bgmVolume);
+  }
 });
 syncControls();
 
