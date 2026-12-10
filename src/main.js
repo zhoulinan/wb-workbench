@@ -1,6 +1,9 @@
-// 工作台主界面：三栏布局。
+// 工作台主界面：三栏布局 + 高级参数微调 + BGM + TTS 声音选择。
 import { estimateSyllables, effectiveSyllables, beatLayout, scheduleBeats, BPM_OPTIONS, SPEED_LABELS } from './beat/engine.js';
 import { THEMES, getTheme } from './themes.js';
+import { defaultThemeParams, normalizeThemeParams, defaultBgmForTheme, BORDER_SHAPES, LINE_STYLES, BACKGROUND_TYPES } from './theme-params.js';
+import { BGM_TRACKS, getTrack } from './bgm.js';
+import { listEnglishVoices, groupVoices, pickDefaultVoice } from './voice.js';
 import { renderFrame } from './render/renderer.js';
 import { Player } from './play/player.js';
 import { buildStandaloneHtml } from './export/exporter.js';
@@ -11,6 +14,12 @@ const state = {
   title: '单词节拍闪读',
   subtitle: '跟着节拍大声读',
   themeId: THEMES[0].id,
+  themeParams: defaultThemeParams(THEMES[0].id),
+  bgmId: defaultBgmForTheme(THEMES[0].id),
+  bgmVolume: 50,
+  leadVoice: '',
+  followVoice: '',
+  voices: [],
   bpm: 120,
   loopCount: 1,
   leadEnabled: true,
@@ -69,13 +78,41 @@ app.innerHTML = `
         <canvas id="cv" width="1920" height="1080"></canvas>
       </div>
       <div class="theme-row" id="themeRow"></div>
+      <details class="adv-panel" id="advPanel">
+        <summary>高级参数微调 ▾</summary>
+        <div class="adv-grid">
+          <label class="field">边框形状
+            <select id="selBorderShape" class="sel">
+              <option value="rounded">圆角</option><option value="capsule">胶囊</option><option value="wave">波浪</option>
+            </select>
+          </label>
+          <label class="field">线条样式
+            <select id="selLineStyle" class="sel">
+              <option value="solid">实线</option><option value="dashed">虚线</option><option value="dotted">点线</option>
+            </select>
+          </label>
+          <label class="field">线条粗细 <b id="valLineWidth">6</b>px
+            <input id="rngLineWidth" class="rng" type="range" min="3" max="20" step="1" value="6">
+          </label>
+          <label class="field">背景类型
+            <select id="selBackground" class="sel">
+              <option value="stars">星空</option><option value="grid">网格</option><option value="gradient">渐变</option>
+            </select>
+          </label>
+          <label class="field">特效浓度 <b id="valEffects">55</b>%
+            <input id="rngEffects" class="rng" type="range" min="0" max="100" step="5" value="55">
+          </label>
+          <button id="btnResetTheme" class="btn small">恢复该模板默认</button>
+        </div>
+      </details>
       <div class="controls">
         <button id="btnPlay" class="btn primary">▶ 播放</button>
-        <button id="btnPause" class="btn">⏸ 暂停</button>
+        <button id="btnPause" class="btn" disabled>⏸ 暂停</button>
         <button id="btnStop" class="btn">⏹ 停止</button>
         <button id="btnFull" class="btn">⛶ 全屏</button>
         <span id="bpmInfo" class="muted small"></span>
       </div>
+      <div id="playHint" class="play-hint muted small">0 词 · 点击播放</div>
     </section>
 
     <!-- 右栏：参数 -->
@@ -99,6 +136,20 @@ app.innerHTML = `
         <select id="selLoop" class="sel">
           ${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === 1 ? 'selected' : ''}>${n} 遍</option>`).join('')}
         </select>
+      </label>
+      <label class="field">背景音乐
+        <select id="selBgm" class="sel">
+          ${BGM_TRACKS.map(t => `<option value="${t.id}">${t.name} · ${t.desc}</option>`).join('')}
+        </select>
+      </label>
+      <label class="field">背景音乐强度 <b id="valBgm">50</b>%
+        <input id="rngBgm" class="rng" type="range" min="0" max="100" step="5" value="50">
+      </label>
+      <label class="field">领读声音（男声）
+        <select id="selLeadVoice" class="sel"></select>
+      </label>
+      <label class="field">跟读声音（女声）
+        <select id="selFollowVoice" class="sel"></select>
       </label>
       <label class="check"><input id="ckLead" type="checkbox" checked> 领读（男声节拍）</label>
       <label class="check"><input id="ckFollow" type="checkbox" checked> 跟读（女声节拍）</label>
@@ -183,10 +234,10 @@ function addWords(list) {
     });
   }
   renderWordList();
-  drawIdle();
+  updateBpmInfo();
 }
-function removeWord(i) { state.words.splice(i, 1); renderWordList(); drawIdle(); }
-$('#btnClear').addEventListener('click', () => { state.words = []; renderWordList(); drawIdle(); });
+function removeWord(i) { state.words.splice(i, 1); renderWordList(); updateBpmInfo(); }
+$('#btnClear').addEventListener('click', () => { state.words = []; renderWordList(); updateBpmInfo(); });
 
 function renderWordList() {
   const ol = $('#wordList');
@@ -202,6 +253,7 @@ function renderWordList() {
   }).join('');
   ol.querySelectorAll('[data-rm]').forEach(b =>
     b.addEventListener('click', () => removeWord(Number(b.dataset.rm))));
+  updatePlayUi();
 }
 function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -214,47 +266,103 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   $('#tabCustom').classList.toggle('hidden', t.dataset.tab !== 'custom');
 }));
 
-// ---------- 中栏：主题选择 ----------
+// ---------- 中栏：主题选择（含小色块缩略图） ----------
 const themeRow = $('#themeRow');
 THEMES.forEach(t => {
   const b = document.createElement('button');
   b.className = 'theme-btn' + (t.id === state.themeId ? ' active' : '');
-  b.textContent = t.name;
-  b.title = t.bgmLabel;
-  b.addEventListener('click', () => {
-    state.themeId = t.id;
-    themeRow.querySelectorAll('.theme-btn').forEach(x => x.classList.toggle('active', x === b));
-    drawIdle();
-  });
+  b.dataset.theme = t.id;
+  b.title = `${t.name} · ${t.bgmLabel}`;
+  b.innerHTML = `<span class="sw" style="background:linear-gradient(135deg,${t.cells.male[0]} 0 50%,${t.cells.female[0]} 50% 100%)"></span>${t.name}`;
+  b.addEventListener('click', () => setTheme(t.id));
   themeRow.appendChild(b);
 });
+
+function setTheme(id) {
+  state.themeId = id;
+  state.themeParams = defaultThemeParams(id);
+  state.bgmId = defaultBgmForTheme(id);
+  themeRow.querySelectorAll('.theme-btn').forEach(x => x.classList.toggle('active', x.dataset.theme === id));
+  syncControls();
+  if (player) player.setBgmTrack(state.bgmId);
+}
+
+// ---------- 高级参数微调面板 ----------
+function syncControls() {
+  const p = state.themeParams;
+  $('#selBorderShape').value = p.borderShape;
+  $('#selLineStyle').value = p.lineStyle;
+  $('#rngLineWidth').value = p.lineWidth;
+  $('#valLineWidth').textContent = p.lineWidth;
+  $('#selBackground').value = p.background;
+  $('#rngEffects').value = p.effects;
+  $('#valEffects').textContent = p.effects;
+  $('#selBgm').value = state.bgmId;
+  $('#rngBgm').value = state.bgmVolume;
+  $('#valBgm').textContent = state.bgmVolume;
+}
+
+function onParamChange(key, value) {
+  state.themeParams = normalizeThemeParams(state.themeId, { ...state.themeParams, [key]: value });
+  syncControls();
+}
+$('#selBorderShape').addEventListener('change', e => onParamChange('borderShape', e.target.value));
+$('#selLineStyle').addEventListener('change', e => onParamChange('lineStyle', e.target.value));
+$('#selBackground').addEventListener('change', e => onParamChange('background', e.target.value));
+$('#rngLineWidth').addEventListener('input', e => onParamChange('lineWidth', Number(e.target.value)));
+$('#rngEffects').addEventListener('input', e => onParamChange('effects', Number(e.target.value)));
+$('#btnResetTheme').addEventListener('click', () => {
+  state.themeParams = defaultThemeParams(state.themeId);
+  state.bgmId = defaultBgmForTheme(state.themeId);
+  syncControls();
+  if (player) player.setBgmTrack(state.bgmId);
+});
+syncControls();
 
 // ---------- 中栏：播放控制 ----------
 const cv = $('#cv');
 const ctx = cv.getContext('2d');
 let player = null;
+let frameInfo = { currentIndex: -1, currentCell: -1, currentSyllableIndex: null };
 
-function currentState() {
+function currentState(extra = {}) {
   return {
     themeId: state.themeId,
+    themeParams: state.themeParams,
     title: state.title,
     subtitle: state.subtitle,
     words: state.words,
-    currentIndex: -1,
-    currentCell: -1,
-    currentSyllableIndex: null,
+    ...frameInfo,
     bgImage: state.bgImage,
+    bgmName: getTrack(state.bgmId).name,
     credit: state.credit,
+    ...extra,
   };
 }
-function drawIdle() { renderFrame(ctx, currentState()); }
+
+function updatePlayUi() {
+  const playing = !!player && player.playing;
+  const paused = playing && player.paused;
+  $('#btnPlay').textContent = playing ? '⏸ 暂停' : '▶ 播放';
+  $('#btnPause').disabled = !playing;
+  $('#btnPause').textContent = paused ? '▶ 继续' : '⏸ 暂停';
+  $('#playHint').textContent = `${state.words.length} 词 · ${!playing ? '点击播放' : (paused ? '已暂停' : '播放中')}`;
+}
+
+function renderLoop() {
+  const ph = player ? player.phase() : { time: performance.now(), beatPhase: 0 };
+  renderFrame(ctx, currentState(ph));
+  requestAnimationFrame(renderLoop);
+}
+requestAnimationFrame(renderLoop);
 
 function stopPlayer() {
   if (player) { player.stop(); player = null; }
-  drawIdle();
+  frameInfo = { currentIndex: -1, currentCell: -1, currentSyllableIndex: null };
+  updatePlayUi();
 }
 
-$('#btnPlay').addEventListener('click', () => {
+function startPlayer() {
   if (!state.words.length) { alert('请先在左侧添加单词'); return; }
   stopPlayer();
   player = new Player({
@@ -263,26 +371,38 @@ $('#btnPlay').addEventListener('click', () => {
     loopCount: state.loopCount,
     leadEnabled: state.leadEnabled,
     followEnabled: state.followEnabled,
+    bgmId: state.bgmId,
+    bgmVolume: state.bgmVolume,
+    leadVoice: state.leadVoice,
+    followVoice: state.followVoice,
     credit: state.credit,
     onFrame(f) {
-      renderFrame(ctx, {
-        ...currentState(),
+      frameInfo = {
         currentIndex: f.currentIndex,
         currentCell: f.currentCell,
         currentSyllableIndex: f.currentSyllableIndex,
-      });
+      };
     },
     onEnd() { stopPlayer(); },
   });
   player.build();
   player.play();
-});
+  updatePlayUi();
+}
+
+function togglePlay() {
+  if (!player || !player.playing) { startPlayer(); return; }
+  if (player.paused) player.resume(); else player.pause();
+  updatePlayUi();
+}
+$('#btnPlay').addEventListener('click', togglePlay);
 $('#btnPause').addEventListener('click', () => {
   if (!player) return;
-  if (player.paused) { player.resume(); $('#btnPause').textContent = '⏸ 暂停'; }
-  else { player.pause(); $('#btnPause').textContent = '▶ 继续'; }
+  if (player.paused) player.resume(); else player.pause();
+  updatePlayUi();
 });
 $('#btnStop').addEventListener('click', stopPlayer);
+cv.addEventListener('click', togglePlay);
 $('#btnFull').addEventListener('click', () => {
   const wrap = $('#canvasWrap');
   if (document.fullscreenElement) document.exitFullscreen();
@@ -290,13 +410,22 @@ $('#btnFull').addEventListener('click', () => {
 });
 
 // ---------- 右栏：参数 ----------
-$('#inTitle').addEventListener('input', e => { state.title = e.target.value.slice(0, 24); drawIdle(); });
-$('#inSubtitle').addEventListener('input', e => { state.subtitle = e.target.value; drawIdle(); });
-$('#inCredit').addEventListener('input', e => { state.credit = e.target.value; drawIdle(); });
+$('#inTitle').addEventListener('input', e => { state.title = e.target.value.slice(0, 24); });
+$('#inSubtitle').addEventListener('input', e => { state.subtitle = e.target.value; });
+$('#inCredit').addEventListener('input', e => { state.credit = e.target.value; });
 $('#selSpeed').addEventListener('change', e => { state.bpm = Number(e.target.value); updateBpmInfo(); });
-$('#selLoop').addEventListener('change', e => { state.loopCount = Number(e.target.value); });
+$('#selLoop').addEventListener('change', e => { state.loopCount = Number(e.target.value); updateBpmInfo(); });
 $('#ckLead').addEventListener('change', e => { state.leadEnabled = e.target.checked; });
 $('#ckFollow').addEventListener('change', e => { state.followEnabled = e.target.checked; });
+$('#selBgm').addEventListener('change', e => {
+  state.bgmId = e.target.value;
+  if (player) player.setBgmTrack(state.bgmId);
+});
+$('#rngBgm').addEventListener('input', e => {
+  state.bgmVolume = Number(e.target.value);
+  $('#valBgm').textContent = state.bgmVolume;
+  if (player) player.setBgmVolume(state.bgmVolume);
+});
 $('#inBg').addEventListener('change', e => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
@@ -304,7 +433,7 @@ $('#inBg').addEventListener('change', e => {
   reader.onload = () => {
     state.bgImageDataUrl = reader.result;
     const img = new Image();
-    img.onload = () => { state.bgImage = img; drawIdle(); };
+    img.onload = () => { state.bgImage = img; };
     img.src = reader.result;
   };
   reader.readAsDataURL(f);
@@ -312,7 +441,6 @@ $('#inBg').addEventListener('change', e => {
 $('#btnBgClear').addEventListener('click', () => {
   state.bgImage = null; state.bgImageDataUrl = null;
   $('#inBg').value = '';
-  drawIdle();
 });
 
 function updateBpmInfo() {
@@ -320,6 +448,32 @@ function updateBpmInfo() {
   $('#bpmInfo').textContent = `${state.bpm} BPM · 每拍 ${tl.beatSec.toFixed(2)}s · 总 ${tl.totalBeats} 拍`;
 }
 updateBpmInfo();
+
+// ---------- TTS 声音选择 ----------
+function fillVoiceSelect(sel, role, current) {
+  const groups = groupVoices(state.voices);
+  const sections = [
+    ['女声', groups.female], ['男声', groups.male], ['其他', groups.other],
+  ].filter(([, arr]) => arr.length).map(([label, arr]) =>
+    `<optgroup label="${label}">${arr.map(v =>
+      `<option value="${esc(v.name)}">${esc(v.name)} (${v.lang})</option>`).join('')}</optgroup>`).join('');
+  sel.innerHTML = sections || '<option value="">系统默认</option>';
+  const def = pickDefaultVoice(state.voices, role);
+  const wanted = current || (def && def.name) || '';
+  sel.value = sections && [...sel.options].some(o => o.value === wanted) ? wanted : (sel.options[0]?.value || '');
+  return sel.value;
+}
+function refreshVoices() {
+  state.voices = listEnglishVoices('speechSynthesis' in window ? speechSynthesis.getVoices() : []);
+  state.leadVoice = fillVoiceSelect($('#selLeadVoice'), 'male', state.leadVoice);
+  state.followVoice = fillVoiceSelect($('#selFollowVoice'), 'female', state.followVoice);
+}
+refreshVoices();
+if ('speechSynthesis' in window && speechSynthesis.addEventListener) {
+  speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+}
+$('#selLeadVoice').addEventListener('change', e => { state.leadVoice = e.target.value; });
+$('#selFollowVoice').addEventListener('change', e => { state.followVoice = e.target.value; });
 
 // ---------- 导出 ----------
 $('#btnExport').addEventListener('click', () => {
@@ -329,6 +483,11 @@ $('#btnExport').addEventListener('click', () => {
     title: state.title,
     subtitle: state.subtitle,
     themeId: state.themeId,
+    themeParams: state.themeParams,
+    bgmId: state.bgmId,
+    bgmVolume: state.bgmVolume,
+    leadVoice: state.leadVoice,
+    followVoice: state.followVoice,
     bpm: state.bpm,
     loopCount: state.loopCount,
     leadEnabled: state.leadEnabled,
@@ -347,4 +506,4 @@ $('#btnMp4').addEventListener('click', e => e.preventDefault());
 
 // ---------- 初始化 ----------
 loadBank();
-drawIdle();
+updatePlayUi();

@@ -1,14 +1,15 @@
-// 播放器：调度 beat engine 的输出，驱动 Web Audio 节拍音效 + SpeechSynthesis 朗读。
-// 与 renderer 解耦：通过回调上报当前状态。
+// 播放器：调度 beat engine 的输出，驱动 Web Audio 节拍音效 + 程序化 BGM + SpeechSynthesis 朗读。
+// 与 renderer 解耦：通过回调上报当前状态；phase() 供外部 rAF 做平滑动画。
 
 import { scheduleBeats, BPM_OPTIONS } from '../beat/engine.js';
+import { BgmEngine } from '../bgm.js';
+import { resolveVoice } from '../voice.js';
 
 /**
  * @param {object} opts
- *   words, bpm, loopCount, title, subtitle, themeId, bgImage, credit,
- *   leadEnabled (领读), followEnabled (跟读),
- *   onFrame({currentIndex, currentCell, currentSyllableIndex, ...}),
- *   onEnd()
+ *   words, bpm, loopCount, leadEnabled, followEnabled,
+ *   bgmId, bgmVolume, leadVoice, followVoice,
+ *   onFrame({currentIndex, currentCell, currentSyllableIndex, ...}), onEnd()
  */
 export class Player {
   constructor(opts) {
@@ -21,6 +22,7 @@ export class Player {
     this.t0 = 0;
     this.pausedAt = 0;
     this._uiTimer = null;
+    this.bgm = null;
   }
 
   ensureAudio() {
@@ -50,7 +52,6 @@ export class Player {
     this.paused = false;
     this.t0 = performance.now() - this.pausedAt;
 
-    // 用 Web Audio 精确调度所有节拍音（click 音：短促方波）
     const ctx = this.audioCtx;
     if (ctx) {
       const startTime = ctx.currentTime + 0.05;
@@ -58,7 +59,6 @@ export class Player {
       tl.timeline.forEach(ev => {
         // 声部开关各自独立：关闭的声部不调度任何声音（节拍音 + 朗读）
         const voiceOn = ev.role === 'male' ? this.opts.leadEnabled !== false : this.opts.followEnabled !== false;
-        // 偶数拍（领读/male）低音，奇数拍（跟读/female）高音
         const t = startTime + ev.absoluteBeat * tl.beatSec;
         if (voiceOn) {
           const osc = ctx.createOscillator();
@@ -74,7 +74,6 @@ export class Player {
           this._audioNodes.push(osc);
         }
       });
-      // 每个音节的第一个拍朗读单词（受声部开关独立控制）
       tl.entries.forEach(entry => {
         const first = entry.syllableBeats && entry.syllableBeats[0];
         const role = first ? first.role : 'male';
@@ -84,19 +83,28 @@ export class Player {
         const delay = Math.max(0, (t - ctx.currentTime) * 1000);
         setTimeout(() => this.speak(entry.word, role), delay);
       });
+
+      // 程序化 BGM：loopStart/loopEnd 无缝循环，音量 0% 时门控关闭
+      this.bgm = new BgmEngine({
+        ctx,
+        destination: ctx.destination,
+        trackId: this.opts.bgmId,
+        volume: this.opts.bgmVolume == null ? 50 : this.opts.bgmVolume,
+        bpm: this.opts.bpm,
+      });
+      this.bgm.start(startTime);
     }
 
-    // UI 帧驱动（低精度定时器足够，视觉用）
     const tick = () => {
       if (!this.playing || this.paused) return;
       const elapsed = performance.now() - this.t0;
       const cur = Math.floor(elapsed / beatMs);
-      const ev = tl.timeline[Math.min(cur, tl.timeline.length - 1)];
       if (cur >= tl.timeline.length) {
         this.stop();
         this.opts.onEnd && this.opts.onEnd();
         return;
       }
+      const ev = tl.timeline[cur];
       this.opts.onFrame && this.opts.onFrame({
         currentIndex: ev.entryIndex,
         currentCell: ev.cell,
@@ -110,19 +118,43 @@ export class Player {
     tick();
   }
 
+  /** 当前视觉相位（rAF 动画用）。 */
+  phase() {
+    const now = performance.now();
+    const beatMs = this.timeline ? this.timeline.beatSec * 1000 : 500;
+    const elapsed = this.playing && !this.paused ? now - this.t0 : (this.paused ? this.pausedAt : 0);
+    return { time: now, beatPhase: (elapsed % beatMs) / beatMs };
+  }
+
+  /** 播放中拖动音量滑杆即时生效。 */
+  setBgmVolume(volume) {
+    this.opts.bgmVolume = volume;
+    if (this.bgm) this.bgm.setVolume(volume);
+  }
+
+  setBgmTrack(trackId) {
+    this.opts.bgmId = trackId;
+    if (this.bgm) this.bgm.setTrack(trackId);
+  }
+
   speak(word, role) {
     const { leadEnabled, followEnabled } = this.opts;
-    // 朗读声部跟随节拍声部：该词首拍属于哪个声部，就受哪个开关控制；
-    // 关闭的声部不朗读（而不是让另一声部顶替）。
     if (role === 'male' && leadEnabled === false) return;
     if (role === 'female' && followEnabled === false) return;
     if (leadEnabled === false && followEnabled === false) return;
     if (!('speechSynthesis' in window)) return;
     const u = new SpeechSynthesisUtterance(word);
-    u.lang = 'en-US';
     u.rate = this.opts.bpm >= 140 ? 1.1 : 0.9;
-    // 领读：默认音调（偏男声）；跟读：偏高音调（偏女声）
-    u.pitch = role === 'female' ? 1.3 : 0.9;
+    const stored = role === 'male' ? this.opts.leadVoice : this.opts.followVoice;
+    const picked = resolveVoice(speechSynthesis.getVoices(), stored, role);
+    if (picked.voice) {
+      u.voice = picked.voice;
+      u.lang = picked.lang;
+      u.pitch = 1;
+    } else {
+      u.lang = 'en-US';
+      u.pitch = role === 'female' ? 1.3 : 0.9;
+    }
     try { speechSynthesis.speak(u); } catch (e) { /* 忽略合成失败 */ }
   }
 
@@ -169,6 +201,7 @@ export class Player {
     this.playing = false;
     this.paused = false;
     if (this._uiTimer) { clearTimeout(this._uiTimer); this._uiTimer = null; }
+    if (this.bgm) { this.bgm.stop(); this.bgm = null; }
     this._audioNodes && this._audioNodes.forEach(n => { try { n.stop(); } catch (e) {} });
     this._audioNodes = null;
     try { speechSynthesis.cancel(); } catch (e) {}

@@ -1,10 +1,12 @@
-// 导出 HTML 拼装（纯字符串函数，node 可直接测，无任何模块依赖）。
+// 导出 HTML 拼装（纯字符串函数，node 可直接测；浏览器工作台与测试共用同一实现）。
+// 新增参数（主题微调 / BGM / 声音选择）全部内联进单文件离线 HTML。
 
-/**
- * 归一化导出数据（纯函数，node 可测）。
- * @param {object} opts 同 buildStandaloneHtml
- */
+import { normalizeThemeParams, defaultBgmForTheme } from '../theme-params.js';
+
+/** 归一化导出数据（纯函数，node 可测）。 */
 export function normalizeLessonData(opts) {
+  const themeId = opts.themeId || 'bright-stage';
+  const v = Number(opts.bgmVolume);
   return {
     words: (opts.words || []).map(w => ({
       word: w.word,
@@ -13,38 +15,45 @@ export function normalizeLessonData(opts) {
     })),
     title: opts.title || '',
     subtitle: opts.subtitle || '',
-    themeId: opts.themeId || 'bright-stage',
+    themeId,
     bpm: opts.bpm || 120,
     loopCount: opts.loopCount || 1,
     leadEnabled: opts.leadEnabled !== false,
     followEnabled: opts.followEnabled !== false,
     credit: opts.credit || 'WB-Workbench',
     bgImageDataUrl: opts.bgImageDataUrl || null,
+    // 本轮新增：所有参数随导出内联，离线行为与在线一致
+    themeParams: normalizeThemeParams(themeId, opts.themeParams || opts.params),
+    bgmId: opts.bgmId || defaultBgmForTheme(themeId),
+    bgmVolume: Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 50,
+    leadVoice: typeof opts.leadVoice === 'string' ? opts.leadVoice : '',
+    followVoice: typeof opts.followVoice === 'string' ? opts.followVoice : '',
   };
 }
 
 /**
- * 拼装导出 HTML（纯字符串函数，node 可测；浏览器工作台与测试共用同一实现）。
+ * 拼装导出 HTML（纯字符串函数，node 可测）。
  * @param {object} data normalizeLessonData 的产物
- * @param {{engineSrc, rendererSrc, themesSrc, playerSrc}} sources 四个模块源码字符串
+ * @param {{engineSrc, rendererSrc, themesSrc, playerSrc, themeParamsSrc?, bgmSrc?, voiceSrc?}} sources 模块源码字符串
  */
 export function assembleLessonHtml(data, sources) {
-  // 安全序列化：把 JSON 里的所有「<」转义为反斜杠 u003c（JSON 与 JS 字符串字面量均合法）。
-  // 只替换 </script 不够——HTML 解析器大小写不敏感（</SCRIPT> 会击穿），
-  // 且 HTML 注释转义序列也会击穿解析器；全量转义「<」一次性杜绝所有变体，
-  // 含 </script> 的标题或 base64 DataURL 都不会再提前闭合脚本块。
+  // 安全序列化：把 JSON 里的所有「<」转义为 \u003c，杜绝 </script> 大小写/注释变体击穿。
   const dataJson = JSON.stringify(data).replace(/</g, '\\u003c');
 
-  // 内联前做两件事：
-  // 1) 去掉模块间 import 语句（依序拼接后名字在同一 module 作用域内可见）；
-  // 2) 去掉 export 关键字与 export { ... } 声明（拼接后不再需要，且避免重复导出报错）。
-  const stripModule = src => src
+  // 内联前去掉模块间 import / export 语句（依序拼接后名字在同一 module 作用域内可见）。
+  const stripModule = src => String(src || '')
     .replace(/^\s*import\s[^;]*;?\s*$/gm, '')
     .replace(/^\s*export\s+\{[^}]*\};?\s*$/gm, '')
     .replace(/^(\s*)export\s+(const|let|var|function|class)\b/gm, '$1$2');
   const inline = `
 /* === themes === */
 ${stripModule(sources.themesSrc)}
+/* === theme-params === */
+${stripModule(sources.themeParamsSrc)}
+/* === bgm === */
+${stripModule(sources.bgmSrc)}
+/* === voice === */
+${stripModule(sources.voiceSrc)}
 /* === engine === */
 ${stripModule(sources.engineSrc)}
 /* === renderer === */
@@ -64,23 +73,24 @@ ${stripModule(sources.playerSrc)}
   html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
   #stage{width:100vw;height:56.25vw;max-height:100vh;max-width:177.78vh;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
   canvas{width:100%;height:100%;display:block}
-  #hint{position:fixed;left:12px;bottom:10px;color:#666;font:12px sans-serif;opacity:.6}
+  #hint{position:fixed;left:12px;bottom:10px;color:#888;font:12px sans-serif;opacity:.75}
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="cv" width="1920" height="1080"></canvas></div>
-<div id="hint">双击画布全屏 · 点击开始</div>
+<div id="hint">点击播放 · 再次点击暂停</div>
 <script>
 window.__EXPORT_DATA__ = ${dataJson};
 </script>
 <script type="module">
-/* 内联运行时（原创实现）：themes → engine → renderer → player 依序拼接 */
+/* 内联运行时（原创实现）：themes → params → bgm → voice → engine → renderer → player */
 ${inline}
 const DATA = window.__EXPORT_DATA__;
 // 标题单一来源：画布与 <title> 均取 DATA.title，保证标题始终同步到导出产物
 document.title = DATA.title || '单词节拍闪读课件';
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
+const hint = document.getElementById('hint');
 
 let bgImage = null;
 if (DATA.bgImageDataUrl) {
@@ -96,42 +106,61 @@ const state = {
   currentIndex: -1,
   currentCell: -1,
   currentSyllableIndex: null,
-  bgImage: null,
+  themeParams: DATA.themeParams,
+  bgmName: (typeof getTrack === 'function' ? getTrack(DATA.bgmId).name : ''),
   credit: DATA.credit,
 };
 
-function drawIdle() {
-  const s = { ...state, currentIndex: -1, currentCell: -1, bgImage };
-  renderFrame(ctx, s);
-}
-bgImage && (bgImage.onload = drawIdle);
-drawIdle();
-
 let player = null;
-function start() {
-  if (player && player.playing) return;
+function updateHint() {
+  const n = state.words.length;
+  if (!player || !player.playing) hint.textContent = n + ' 词 · 点击播放';
+  else if (player.paused) hint.textContent = n + ' 词 · 已暂停，点击继续';
+  else hint.textContent = n + ' 词 · 播放中';
+}
+function renderFrameNow() {
+  const ph = player ? player.phase() : { time: performance.now(), beatPhase: 0 };
+  renderFrame(ctx, { ...state, bgImage, time: ph.time, beatPhase: ph.beatPhase });
+}
+function loop() { renderFrameNow(); requestAnimationFrame(loop); }
+bgImage && (bgImage.onload = renderFrameNow);
+loop();
+updateHint();
+
+function startOrToggle() {
+  if (player && player.playing) {
+    if (player.paused) { player.resume(); } else { player.pause(); }
+    updateHint();
+    return;
+  }
   player = new Player({
     words: state.words,
     bpm: DATA.bpm,
     loopCount: DATA.loopCount,
     leadEnabled: DATA.leadEnabled,
     followEnabled: DATA.followEnabled,
+    bgmId: DATA.bgmId,
+    bgmVolume: DATA.bgmVolume,
+    leadVoice: DATA.leadVoice,
+    followVoice: DATA.followVoice,
     credit: DATA.credit,
     onFrame(f) {
       state.currentIndex = f.currentIndex;
       state.currentCell = f.currentCell;
       state.currentSyllableIndex = f.currentSyllableIndex;
-      renderFrame(ctx, { ...state, bgImage });
+      renderFrameNow();
     },
     onEnd() {
       state.currentIndex = -1; state.currentCell = -1; state.currentSyllableIndex = null;
-      drawIdle();
+      player = null;
+      updateHint();
     },
   });
   player.build();
   player.play();
+  updateHint();
 }
-cv.addEventListener('click', start);
+cv.addEventListener('click', startOrToggle);
 cv.addEventListener('dblclick', () => {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen();
