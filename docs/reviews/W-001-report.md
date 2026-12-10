@@ -72,3 +72,57 @@
 - 未调用 wordbeat.cn 任何 API/代码/素材/品牌；代码全部原创
 - 无会员/登录/注册/激活码/额度入口（全文检索仅「循环次数」匹配，属循环遍数）
 - 未合并 main；未担任验证者
+
+---
+
+# 修复轮（W-001-fix）
+
+- 日期：2026-12-11
+- 依据：独立 verifier 对交付 `zhoulinan/mermaid @ 5cd3423` 的验证反馈（1 阻断 + 3 一般缺陷）
+
+## 缺陷与修复方式
+
+### 阻断 1：导出脚本注入
+- 缺陷：`buildStandaloneHtml` 对标题/背景 DataURL 只做 HTML 实体转义，未防脚本块击穿——用户输入含 `</script>`（或 `</SCRIPT>`、`<!--` 变体）时提前终止导出页内联脚本。
+- 修复：数据通道全量安全序列化——`JSON.stringify(data)` 后把**所有 `<` 转义为 `<`**（JSON 与 JS 字符串字面量均合法，反解后语义不变），一次性杜绝大小写/注释变体；`<title>` 保留实体转义；导出运行时以 `document.title = DATA.title` 为标题单一来源。
+- 实测：无头 Chrome 打开标题为 `</script><img src=x onerror=window.__XSS=1>标题` 的导出文件——页面完整渲染（见 `W-001-shot-fix-inject-playing.png`），`window.__XSS` 未被置位（无脚本执行），无异常，点击可正常播放；标题原样显示在画布上。
+
+### 一般 2：领读/跟读开关应独立静音各自声部
+- 缺陷：关闭领读时，跟读会顶替领读声部（反之亦然）。
+- 修复：`player.js` 节拍调度与朗读均按事件声部（male=领读、female=跟读）独立门控——关闭的声部不调度节拍音、不朗读；朗读音调按声部固定（领读 0.9、跟读 1.3），不再随开关漂移。
+
+### 一般 3：导出课件未应用自定义背景图
+- 处理：将导出纯逻辑重构为 `src/export/assemble.js`（`normalizeLessonData` + `assembleLessonHtml` 纯字符串函数），`exporter.js` 仅做 `?raw` 源码注入。重构后全链路复测：DataURL 背景经 `__EXPORT_DATA__` 内联 → 运行时 `new Image()` 加载 → `renderFrame` 绘制并压暗，无头 Chrome 实测 DataURL 正确加载绘制（`hasUrl:true, loaded:true`，见 `W-001-shot-fix-bg.png`）。工作台侧 `state.bgImageDataUrl`（FileReader 结果）随导出传入，路径一致。
+
+### 一般 4：标题变化应同步导出产物
+- 修复：导出运行时增加 `document.title = DATA.title`；`<title>` 与画布标题同源于 `DATA.title`。实测：改标题后再次导出，产物 `<title>`、画布标题、`document.title` 三处同步（`第一版标题` → `第二版标题` 均正确写入新产物）。
+
+## 导出路径补测（tests/export.test.js，node 直测字符串产物）
+
+20 项断言全过，覆盖：
+- (a) 注入：标题含 `</script>`/`</SCRIPT>`/`<!--`/`word 字段` 注入——数据行无裸 `<`、script 块数配对、JSON 反解语义不变
+- (b) DataURL 背景：完整内联、反解一致、运行时确实使用
+- (c) 标题同步：`<title>` 同步、`document.title = DATA.title` 单一来源、改标题再导出产物更新
+- `normalizeLessonData` 默认值兜底
+
+## 复跑验收输出
+
+- `node tools/check.js` → `check wb-workbench: OK`（exit 0）
+- `node tests/beat.test.js` → `161 passed, 0 failed`（exit 0）
+- `node tests/export.test.js` → `20 passed, 0 failed`（exit 0，新增）
+- `npm run build` → `✓ built in 307ms`（exit 0）
+- 无头 Chrome 实测：含 `</script>` 标题的导出文件 `file://` 打开正常、无 XSS 执行、可播放；背景图导出文件 DataURL 加载绘制正常。
+
+## 修复轮修改文件
+
+- `src/export/assemble.js`（新增：纯拼装逻辑，node 可测）
+- `src/export/exporter.js`（改为依赖注入 + `?raw`）
+- `src/play/player.js`（声部独立门控）
+- `tests/export.test.js`（新增）
+- `tools/verify-fix.cjs`（新增：修复轮无头验证脚本）
+- `docs/reviews/W-001-report.md`（本节）
+- 截图 2 张（`W-001-shot-fix-inject-playing.png`、`W-001-shot-fix-bg.png`）
+
+## 遗留项
+
+- 无阻断/一般缺陷遗留。原报告「已知限制」1–6 条不变（词库部分单元留空、音节估算近似等，属规格允许范围）。

@@ -56,25 +56,33 @@ export class Player {
       const startTime = ctx.currentTime + 0.05;
       this._audioNodes = [];
       tl.timeline.forEach(ev => {
-        const t = startTime + ev.absoluteBeat * tl.beatSec;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        // 声部开关各自独立：关闭的声部不调度任何声音（节拍音 + 朗读）
+        const voiceOn = ev.role === 'male' ? this.opts.leadEnabled !== false : this.opts.followEnabled !== false;
         // 偶数拍（领读/male）低音，奇数拍（跟读/female）高音
-        osc.frequency.value = ev.role === 'male' ? 660 : 880;
-        osc.type = 'square';
-        gain.gain.setValueAtTime(0.001, t);
-        gain.gain.exponentialRampToValueAtTime(ev.role === 'male' ? 0.22 : 0.14, t + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.14);
-        this._audioNodes.push(osc);
+        const t = startTime + ev.absoluteBeat * tl.beatSec;
+        if (voiceOn) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.frequency.value = ev.role === 'male' ? 660 : 880;
+          osc.type = 'square';
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.exponentialRampToValueAtTime(ev.role === 'male' ? 0.22 : 0.14, t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.14);
+          this._audioNodes.push(osc);
+        }
       });
-      // 每个音节的第一个拍朗读单词
+      // 每个音节的第一个拍朗读单词（受声部开关独立控制）
       tl.entries.forEach(entry => {
+        const first = entry.syllableBeats && entry.syllableBeats[0];
+        const role = first ? first.role : 'male';
+        const voiceOn = role === 'male' ? this.opts.leadEnabled !== false : this.opts.followEnabled !== false;
+        if (!voiceOn) return;
         const t = startTime + entry.startBeat * tl.beatSec;
         const delay = Math.max(0, (t - ctx.currentTime) * 1000);
-        setTimeout(() => this.speak(entry.word), delay);
+        setTimeout(() => this.speak(entry.word, role), delay);
       });
     }
 
@@ -102,16 +110,19 @@ export class Player {
     tick();
   }
 
-  speak(word) {
+  speak(word, role) {
     const { leadEnabled, followEnabled } = this.opts;
+    // 朗读声部跟随节拍声部：该词首拍属于哪个声部，就受哪个开关控制；
+    // 关闭的声部不朗读（而不是让另一声部顶替）。
+    if (role === 'male' && leadEnabled === false) return;
+    if (role === 'female' && followEnabled === false) return;
     if (leadEnabled === false && followEnabled === false) return;
     if (!('speechSynthesis' in window)) return;
     const u = new SpeechSynthesisUtterance(word);
     u.lang = 'en-US';
     u.rate = this.opts.bpm >= 140 ? 1.1 : 0.9;
-    // 领读：默认声（偏男声选择）；跟读：偏高音调
-    if (leadEnabled === false) u.pitch = 1.4;
-    if (followEnabled === false) u.pitch = 0.8;
+    // 领读：默认音调（偏男声）；跟读：偏高音调（偏女声）
+    u.pitch = role === 'female' ? 1.3 : 0.9;
     try { speechSynthesis.speak(u); } catch (e) { /* 忽略合成失败 */ }
   }
 
