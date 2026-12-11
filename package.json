@@ -8,7 +8,11 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/beat.test.js"
+    "test": "node tests/run-all.mjs",
+    "check": "node tools/check.js",
+    "test:geometry": "node tests/geometry.test.js",
+    "stage:render": "node tools/stage-render/render.mjs",
+    "stage:sample": "node tools/stage-render/sample-shot.mjs"
   },
   "devDependencies": {
     "playwright": "^1.66.0",
