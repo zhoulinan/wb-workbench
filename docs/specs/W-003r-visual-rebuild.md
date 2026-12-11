@@ -46,6 +46,7 @@
 ## 要做什么
 
 ### M1 背景素材线
+0. **样张门禁**：先渲染 1 张 1920×1080 背景板，并用现有卡片参数合成 1 帧播放画面（四卡 + 词），交 owner 过目；通过后才做三套主题与后续。
 1. 下载 Grab3D Cozy Studio & Stage Kit（CC0）到项目外临时目录（`$TEMP`），只把需要的 GLB 复制进 `tools/stage-render/models/`（该目录加入 `.gitignore`）。
 2. `tools/stage-render/`：Three.js 场景 + `render.mjs`（Playwright 截图），可重复生成；场景含舞台、幕布、座椅排、灯位、地面反光、景深/暗角。
 3. 三套主题背景板（1920×1080）：明亮舞台（蓝紫座椅/冷白幕布）、霓虹夜（深蓝/品红光）、星空单色；文件 ≤400KB/张（WebP 可）。
