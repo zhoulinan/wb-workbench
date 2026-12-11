@@ -128,7 +128,7 @@ npm run build → ✓ built in 672ms（28 modules transformed）
 - 导出 MP4 仍为占位禁用。
 - 教材仍限人教版 PEP 三/四/五年级；无会员/登录。
 
-## 六、残余问题
+## 六、残余问题（修复轮更新）
 
 1. TTS 实际时长超过 1.5× 拉伸上限时，画面在拉伸拍走完后等待 onend（最多 5s 兜底），期间画面停留当前条目不推进——符合「不抢先」要求，但节拍会短暂停顿；P2.5 内置音频后时长可预知，可预先分配拍数消除。
 2. 播放中改 BPM 仅影响后续拍间隔，当前拍内不重排（可接受）。
@@ -145,3 +145,32 @@ npm run build → ✓ built in 672ms（28 modules transformed）
 - 仅在本 worktree 分支提交，未合并/push main。
 
 W-003-P2-DONE
+
+## 八、修复轮（P2 verify 阻断项）
+
+- **验证结论**：codex 验证七项修复/断言/构建/离线导出/红线全部通过，唯一阻断：结束页残留词卡（`docs/reviews/W-003-P2-verify.md`，renderer.js 120-136：先画纸卡再叠 68% 暗幕，`Good!` 后仍有巨大词条与半透明卡残影）。
+- **修复**（`src/render/renderer.js` renderFrame）：`state.endPage` 时**彻底跳过 drawCells（词卡层）与 drawWordBand（词带词条）**，结束态只保留舞台场景 + 标题（视觉判断保留）+ `Good!` + 彩纸 + 「读完 N 条，再来一遍？」+ 署名；导出运行时与工作台同一 renderFrame，自动同步。
+- **新增测试**：`tests/renderer.test.js`（spy ctx 记录 fillText 调用）——结束态断言：不绘制词条（apple/good morning/苹果）、不绘制格位标签（领读/跟读）、绘制 Good! / 再来一遍 / 署名 / 标题；对照断言：非结束态待机预览与播放态正常绘制词条。13 断言全绿。
+- **截图**：`docs/reviews/W-003-P2-fix-end.png`（1280×720，结束页干净无残影）。
+- **验证证据入库**：verifier 产出的 `W-003-P2-verify.md` + 16 张 verify 截图一并提交。
+- **测试输出**：
+
+```
+node tools/check.js
+check wb-workbench: OK
+
+node tests/beat.test.js        → beat.test: 237 passed, 0 failed
+node tests/bgm.test.js         → bgm.test: 96 passed, 0 failed
+node tests/export.test.js      → export.test: 31 passed, 0 failed
+node tests/importer.test.js    → importer.test: 49 passed, 0 failed
+node tests/layout.test.js      → layout.test: 66 passed, 0 failed
+node tests/player.test.js      → player.test: 61 passed, 0 failed
+node tests/renderer.test.js    → renderer.test: 13 passed, 0 failed
+node tests/theme-defaults.test.js → theme-defaults.test: 19 passed, 0 failed
+node tests/theme-params.test.js   → theme-params.test: 104 passed, 0 failed
+node tests/timeline.test.js    → timeline.test: 58 passed, 0 failed
+
+npm run build → ✓ built in 660ms
+```
+
+W-003-P2-FIX-DONE

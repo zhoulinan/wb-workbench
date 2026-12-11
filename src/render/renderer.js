@@ -117,12 +117,14 @@ export function renderFrame(ctx, state) {
     ctx.fillRect(0, 0, W, H);
   }
 
-  // 纸卡格（所有主题统一标准）
-  drawCells(ctx, theme, state, params, time, beatPhase, intensity, playing);
+  // 纸卡格（所有主题统一标准）；结束态彻底隐藏词卡层与词条（不画 cells / 不画 word）
+  if (!state.endPage) {
+    drawCells(ctx, theme, state, params, time, beatPhase, intensity, playing);
+  }
 
-  // 标题 + 顶部词带
+  // 标题 + 顶部词带（结束态保留标题、隐藏词带词条）
   drawTitle(ctx, theme, state, params);
-  if (state.showPills !== false) drawWordBand(ctx, theme, state, params);
+  if (state.showPills !== false && !state.endPage) drawWordBand(ctx, theme, state, params);
 
   // 页脚
   drawFooter(ctx, theme, state);
