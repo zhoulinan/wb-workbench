@@ -5,3 +5,6 @@ node_modules/
 dist/
 .env
 .env.*
+# 原始 GLB 不入库（体积大）；只提交渲染后的背景板与素材清单
+tools/stage-render/models/
+tools/stage-render/.cache/

@@ -11,6 +11,8 @@
     "test": "node tests/beat.test.js"
   },
   "devDependencies": {
+    "playwright": "^1.66.0",
+    "three": "^0.187.0",
     "vite": "^6.3.5"
   }
 }

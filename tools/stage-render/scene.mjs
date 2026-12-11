@@ -1,0 +1,528 @@
+// 舞台背景离屏渲染：Three.js 场景（CC0 模型 + 重新打光/调色）→ 1920×1080 WebP。
+// 由 tools/stage-render/render.mjs 通过 Playwright 驱动；不进入产品运行时。
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const W = 1920, H = 1080;
+const MODEL_NAMES = ['theater-stage', 'stage-curtain', 'cinema-seat', 'spotlight', 'stage-light', 'stage-truss', 'red-carpet'];
+
+export const STAGE_THEMES = {
+  'bright-stage': {
+    name: '明亮舞台',
+    top: '#171438', bottom: '#04040c', glow: '#262260',
+    floor: '#08081a', floorMetal: 0.62, floorRough: 0.28,
+    hue: 205, sat: 0.5, bright: 0.86, contrast: 1.02,
+    seatHue: 236, seatSat: 1.45, seatBright: 1.0, seatTint: '#7d76ff',
+    curtainHue: 214, curtainSat: 0.4, curtainBright: 1.05, curtainTint: '#dfe8ff',
+    trussTint: '#8892c8',
+    key: '#dfe8ff', keyIntensity: 150, fill: '#5c6bff', rim: '#9aa8ff',
+    beam: '#bcd2ff', beamOpacity: 0.16,
+    floorGlow: '#4654d8',
+    confetti: ['#ffd36e', '#7f9cff', '#ffffff', '#ff7ab8', '#9d7bff'],
+    stars: 0, bloom: 0.38,
+  },
+  'neon-night': {
+    name: '霓虹夜',
+    top: '#120a30', bottom: '#030209', glow: '#43105c',
+    floor: '#070412', floorMetal: 0.7, floorRough: 0.22,
+    hue: 248, sat: 1.2, bright: 0.78, contrast: 1.08,
+    seatHue: 250, seatSat: 1.5, seatBright: 0.95, seatTint: '#6f5fff',
+    curtainHue: 268, curtainSat: 1.25, curtainBright: 0.8, curtainTint: '#b9a6ff',
+    trussTint: '#7d88c4',
+    key: '#cfd8ff', keyIntensity: 140, fill: '#ff2ea6', rim: '#33e6ff',
+    beam: '#ff4fd0', beamOpacity: 0.2, beam2: '#3fd8ff',
+    floorGlow: '#ff2ea6',
+    confetti: ['#ff4fd0', '#3fd8ff', '#ffffff', '#9b5cff'],
+    stars: 0, bloom: 0.72,
+  },
+  'starry-mono': {
+    name: '星空单色',
+    top: '#080d20', bottom: '#02030a', glow: '#14204a',
+    floor: '#050814', floorMetal: 0.55, floorRough: 0.36,
+    hue: 210, sat: 0.26, bright: 0.82, contrast: 1.05,
+    seatHue: 215, seatSat: 0.35, seatBright: 0.92, seatTint: '#8f9ccc',
+    curtainHue: 210, curtainSat: 0.22, curtainBright: 0.95, curtainTint: '#cdd8f6',
+    trussTint: '#8a96ba',
+    key: '#dbe6ff', keyIntensity: 150, fill: '#43589e', rim: '#8aa0e0',
+    beam: '#b9c8ff', beamOpacity: 0.12,
+    floorGlow: '#31488f',
+    confetti: ['#ffffff', '#b9c8ff', '#7f8fbf', '#dfe8ff'],
+    stars: 900, bloom: 0.34,
+  },
+};
+
+const canvas = document.getElementById('cv');
+const renderer = new THREE.WebGLRenderer({
+  canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(1);
+renderer.setSize(W, H, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const camera = new THREE.PerspectiveCamera(39, W / H, 0.1, 240);
+camera.position.set(0, 5.2, 24);
+camera.lookAt(0, 4.6, -6);
+
+const loader = new GLTFLoader();
+const modelCache = new Map();
+function loadModel(name) {
+  if (!modelCache.has(name)) {
+    modelCache.set(name, loader.loadAsync(`/tools/stage-render/models/${name}.glb`).then(g => g.scene));
+  }
+  return modelCache.get(name);
+}
+
+const texCache = new Map();
+function filteredTexture(srcTex, key, opt) {
+  const id = (srcTex.uuid || '') + '|' + key;
+  if (texCache.has(id)) return texCache.get(id);
+  const img = srcTex.image;
+  if (!img) return srcTex;
+  const w = img.width || img.videoWidth || 1024;
+  const h = img.height || img.videoHeight || 1024;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.filter = `hue-rotate(${opt.hue || 0}deg) saturate(${opt.sat == null ? 1 : opt.sat}) brightness(${opt.bright == null ? 1 : opt.bright}) contrast(${opt.contrast == null ? 1 : opt.contrast})`;
+  try { g.drawImage(img, 0, 0, w, h); } catch (e) { return srcTex; }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = srcTex.flipY;
+  tex.wrapS = srcTex.wrapS;
+  tex.wrapT = srcTex.wrapT;
+  tex.repeat.copy(srcTex.repeat);
+  tex.offset.copy(srcTex.offset);
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  texCache.set(id, tex);
+  return tex;
+}
+
+function applyLook(root, theme, kind) {
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    o.receiveShadow = true;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    o.material = mats.map(src => {
+      if (!src) return src;
+      const m = src.clone();
+      if (m.map) {
+        const hue = kind === 'seat' ? theme.seatHue : kind === 'curtain' ? theme.curtainHue : theme.hue;
+        const sat = kind === 'seat' ? theme.seatSat : kind === 'curtain' ? theme.curtainSat : theme.sat;
+        const bright = kind === 'seat' ? theme.seatBright : kind === 'curtain' ? theme.curtainBright : theme.bright;
+        m.map = filteredTexture(src.map, kind + ':' + hue + ':' + sat + ':' + bright, {
+          hue, sat, bright, contrast: theme.contrast,
+        });
+      }
+      if (kind === 'seat') {
+        m.color = new THREE.Color(theme.seatTint);
+        m.emissive = new THREE.Color(theme.seatTint).multiplyScalar(0.16);
+        m.emissiveIntensity = 1;
+      }
+      else if (kind === 'curtain') m.color = new THREE.Color(theme.curtainTint);
+      else if (kind === 'truss') m.color = new THREE.Color(theme.trussTint);
+      else m.color = new THREE.Color('#ffffff');
+      m.roughness = Math.min(1, (m.roughness == null ? 0.8 : m.roughness) * 0.95 + 0.05);
+      m.metalness = Math.min(1, (m.metalness || 0) + (kind === 'truss' ? 0.45 : 0.02));
+      m.needsUpdate = true;
+      return m;
+    });
+    if (o.material.length === 1) o.material = o.material[0];
+  });
+}
+
+function normalize(root, targetWidth) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const s = targetWidth / Math.max(1e-6, size.x);
+  root.scale.multiplyScalar(s);
+  root.updateMatrixWorld(true);
+  return new THREE.Box3().setFromObject(root);
+}
+
+function placeAt(root, { x = 0, y = 0, z = 0, rotY = 0 }) {
+  root.rotation.y = rotY;
+  root.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(root);
+  const c = b.getCenter(new THREE.Vector3());
+  root.position.x += x - c.x;
+  root.position.z += z - c.z;
+  root.position.y += y - b.min.y;
+  root.updateMatrixWorld(true);
+  return new THREE.Box3().setFromObject(root);
+}
+
+function gradientBackdrop(theme) {
+  const geo = new THREE.PlaneGeometry(160, 90);
+  const mat = new THREE.ShaderMaterial({
+    depthWrite: false,
+    uniforms: {
+      top: { value: new THREE.Color(theme.top) },
+      bottom: { value: new THREE.Color(theme.bottom) },
+      glow: { value: new THREE.Color(theme.glow) },
+    },
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv; uniform vec3 top; uniform vec3 bottom; uniform vec3 glow;
+      void main(){
+        vec3 col = mix(bottom, top, smoothstep(0.0, 1.0, vUv.y));
+        float d = distance(vUv, vec2(0.5, 0.52));
+        col += glow * smoothstep(0.62, 0.0, d) * 0.55;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(0, 20, -42);
+  return mesh;
+}
+
+function makeStars(count, radius = 60) {
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 26 + Math.random() * radius;
+    pos[i * 3] = Math.cos(a) * r;
+    pos[i * 3 + 1] = 8 + Math.random() * 40;
+    pos[i * 3 + 2] = -30 - Math.random() * 12;
+    c.setHSL(0.58 + Math.random() * 0.08, 0.15, 0.75 + Math.random() * 0.25);
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return new THREE.Points(geo, new THREE.PointsMaterial({
+    size: 0.16, vertexColors: true, transparent: true, opacity: 0.9,
+    depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true,
+  }));
+}
+
+function makeConfetti(theme, count = 220) {
+  const geo = new THREE.PlaneGeometry(0.16, 0.1);
+  const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false });
+  const mesh = new THREE.InstancedMesh(geo, mat, count);
+  const dummy = new THREE.Object3D();
+  const colors = theme.confetti.map(c => new THREE.Color(c));
+  for (let i = 0; i < count; i++) {
+    dummy.position.set((Math.random() - 0.5) * 34, 1 + Math.random() * 17, -6 + Math.random() * 18);
+    dummy.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+    const s = 0.65 + Math.random() * 0.9;
+    dummy.scale.set(s, s, s);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+    mesh.setColorAt(i, colors[i % colors.length]);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  return mesh;
+}
+
+function makeDust(count = 420) {
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = (Math.random() - 0.5) * 40;
+    pos[i * 3 + 1] = Math.random() * 16;
+    pos[i * 3 + 2] = -10 + Math.random() * 22;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return new THREE.Points(geo, new THREE.PointsMaterial({
+    color: 0xcdd8ff, size: 0.055, transparent: true, opacity: 0.55,
+    depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+}
+
+function makeBeam(color, opacity, x, z, rotZ, len = 18, radius = 3.2) {
+  // 倒锥形光柱：顶部灯口收窄、底部散开；沿高度衰减 + 边缘柔化。
+  const geo = new THREE.ConeGeometry(radius, len, 40, 1, true);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uColor: { value: new THREE.Color(color) },
+      uOpacity: { value: opacity },
+    },
+    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main(){ vUv=uv; vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; uniform vec3 uColor; uniform float uOpacity;
+      void main(){
+        float edge = pow(abs(dot(normalize(vN), normalize(vV))), 0.55);
+        float fade = mix(0.18, 1.0, smoothstep(0.0, 0.92, vUv.y));
+        gl_FragColor = vec4(uColor, uOpacity * fade * edge * 0.55);
+      }`,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, len / 2 + 0.2, z);
+  m.rotation.z = rotZ;
+  m.renderOrder = 5;
+  return m;
+}
+
+async function buildScene(themeId) {
+  const theme = STAGE_THEMES[themeId];
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(new THREE.Color(theme.bottom).getHex(), 0.012);
+  const base = new THREE.Group();
+  const fx = new THREE.Group();
+  scene.add(base, fx);
+
+  base.add(gradientBackdrop(theme));
+  if (theme.stars) base.add(makeStars(theme.stars));
+
+  // 地面
+  const floorMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(theme.floor), metalness: theme.floorMetal, roughness: theme.floorRough,
+  });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 90), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, 0, 2);
+  floor.receiveShadow = true;
+  base.add(floor);
+
+  // 地面光池（加色）
+  const pool = new THREE.Mesh(
+    new THREE.CircleGeometry(13, 48),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.floorGlow), transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }),
+  );
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(0, 0.02, 1.5);
+  base.add(pool);
+
+  const [stageSrc, curtainSrc, seatSrc, spotSrc, stageLightSrc, trussSrc, carpetSrc] = await Promise.all(MODEL_NAMES.map(loadModel));
+
+  // 主舞台
+  const stage = stageSrc.clone(true);
+  applyLook(stage, theme, 'stage');
+  normalize(stage, 20);
+  placeAt(stage, { x: 0, y: 0, z: -10 });
+  base.add(stage);
+
+  // 红毯 → 深蓝/品红跑道
+  const carpet = carpetSrc.clone(true);
+  applyLook(carpet, theme, 'stage');
+  normalize(carpet, 8);
+  placeAt(carpet, { x: 0, y: 0.01, z: 9, rotY: 0 });
+  base.add(carpet);
+
+  // 左右幕布
+  const curtains = [];
+  for (const side of [-1, 1]) {
+    const c = curtainSrc.clone(true);
+    applyLook(c, theme, 'curtain');
+    normalize(c, 7);
+    placeAt(c, { x: side * 11.6, y: 0, z: -4.5, rotY: side * 0.28 });
+    base.add(c);
+    curtains.push(c);
+  }
+
+  // 灯架：按节拼接，避免整体横向拉伸把桁架管件拉粗
+  for (let i = -2; i <= 2; i++) {
+    const truss = trussSrc.clone(true);
+    applyLook(truss, theme, 'truss');
+    normalize(truss, 4.6);
+    placeAt(truss, { x: i * 4.4, y: 11.2, z: -4 });
+    base.add(truss);
+  }
+
+  // 灯具
+  for (const side of [-1, 1]) {
+    const spot = spotSrc.clone(true);
+    applyLook(spot, theme, 'truss');
+    normalize(spot, 1.1);
+    placeAt(spot, { x: side * 4.6, y: 11.4, z: -3.6, rotY: side * 0.5 });
+    base.add(spot);
+    const sl = stageLightSrc.clone(true);
+    applyLook(sl, theme, 'truss');
+    normalize(sl, 1.25);
+    placeAt(sl, { x: side * 8.6, y: 11.4, z: -3.8, rotY: side * 0.8 });
+    base.add(sl);
+  }
+
+  // 座椅：3 排，蓝紫染色
+  const seatProto = seatSrc.clone(true);
+  applyLook(seatProto, theme, 'seat');
+  normalize(seatProto, 2.4);
+  const seatRows = [
+    { z: 10.5, y: 0, n: 9, spread: 2.0, scale: 1.05 },
+    { z: 13.4, y: 0, n: 11, spread: 1.95, scale: 1.22 },
+    { z: 16.6, y: 0, n: 13, spread: 1.9, scale: 1.42 },
+  ];
+  for (const row of seatRows) {
+    for (let i = 0; i < row.n; i++) {
+      const s = seatProto.clone(true);
+      s.scale.multiplyScalar(row.scale);
+      s.rotation.y = Math.PI;
+      s.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(s);
+      const c = b.getCenter(new THREE.Vector3());
+      s.position.x += (i - (row.n - 1) / 2) * row.spread - c.x;
+      s.position.z += row.z - c.z;
+      s.position.y += row.y - b.min.y;
+      base.add(s);
+    }
+  }
+
+  // 灯光
+  scene.add(new THREE.HemisphereLight(new THREE.Color(theme.top), new THREE.Color(theme.floor), 0.42));
+  const key = new THREE.SpotLight(new THREE.Color(theme.key), theme.keyIntensity, 90, 0.62, 0.55, 1.2);
+  key.position.set(0, 15, 10);
+  key.target.position.set(0, 0, -6);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.bias = -0.0002;
+  scene.add(key, key.target);
+  const fill = new THREE.SpotLight(new THREE.Color(theme.fill), theme.keyIntensity * 0.55, 80, 0.9, 0.9, 1.4);
+  fill.position.set(-12, 9, 6);
+  fill.target.position.set(0, 2, -6);
+  scene.add(fill, fill.target);
+  const rim = new THREE.SpotLight(new THREE.Color(theme.rim), theme.keyIntensity * 0.6, 80, 0.9, 0.9, 1.4);
+  rim.position.set(13, 10, 4);
+  rim.target.position.set(0, 2, -6);
+  scene.add(rim, rim.target);
+  const front = new THREE.DirectionalLight(new THREE.Color('#c8d4ff'), 1.1);
+  front.position.set(0, 7, 26);
+  front.target.position.set(0, 2, 2);
+  scene.add(front, front.target);
+  const seatWash = new THREE.PointLight(new THREE.Color(theme.seatTint), 60, 28, 1.6);
+  seatWash.position.set(0, 3.4, 16);
+  scene.add(seatWash);
+
+  // 光效层（透明叠加）
+  fx.add(makeBeam(new THREE.Color(theme.beam), theme.beamOpacity, -5.6, -1.5, 0.1));
+  fx.add(makeBeam(new THREE.Color(theme.beam2 || theme.beam), theme.beamOpacity * 0.9, 5.6, -1.5, -0.1));
+  fx.add(makeBeam(new THREE.Color(theme.rim), theme.beamOpacity * 0.55, -9.2, -2.5, 0.24, 16));
+  fx.add(makeBeam(new THREE.Color(theme.fill), theme.beamOpacity * 0.55, 9.2, -2.5, -0.24, 16));
+  fx.add(makeConfetti(theme));
+  fx.add(makeDust());
+
+  return { scene, base, fx, theme };
+}
+
+const vignette = document.createElement('canvas');
+vignette.width = W; vignette.height = H;
+{
+  const g = vignette.getContext('2d');
+  const grad = g.createRadialGradient(W / 2, H * 0.46, H * 0.2, W / 2, H * 0.5, H * 0.92);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(0.62, 'rgba(0,0,0,0.12)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.62)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, W, H);
+}
+
+const grain = document.createElement('canvas');
+grain.width = 480; grain.height = 270;
+{
+  const g = grain.getContext('2d');
+  const img = g.createImageData(grain.width, grain.height);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 120 + Math.random() * 135;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 18;
+  }
+  g.putImageData(img, 0, 0);
+}
+
+const out = document.createElement('canvas');
+out.width = W; out.height = H;
+const outCtx = out.getContext('2d');
+
+let composer = null;
+function ensureComposer(scene, strength) {
+  composer = new EffectComposer(renderer);
+  composer.setSize(W, H);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), strength, 0.72, 0.74);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+}
+
+function renderBase(built) {
+  built.fx.visible = false;
+  renderer.setClearColor(0x05050c, 1);
+  if (!composer) ensureComposer(built.scene, built.theme.bloom);
+  composer.render();
+  outCtx.clearRect(0, 0, W, H);
+  outCtx.drawImage(renderer.domElement, 0, 0, W, H);
+  outCtx.drawImage(vignette, 0, 0);
+  outCtx.globalAlpha = 0.5;
+  outCtx.drawImage(grain, 0, 0, W, H);
+  outCtx.globalAlpha = 1;
+  return out.toDataURL('image/webp', 0.92);
+}
+
+function renderFx(built) {
+  built.base.visible = false;
+  built.fx.visible = true;
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear();
+  renderer.render(built.scene, camera);
+  outCtx.clearRect(0, 0, W, H);
+  outCtx.drawImage(renderer.domElement, 0, 0, W, H);
+  return out.toDataURL('image/webp', 0.92);
+}
+
+async function probe() {
+  const result = {};
+  for (const name of MODEL_NAMES) {
+    const src = await loadModel(name);
+    const o = src.clone(true);
+    o.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(o);
+    const size = b.getSize(new THREE.Vector3());
+    const center = b.getCenter(new THREE.Vector3());
+    const mats = [];
+    o.traverse(m => { if (m.isMesh) (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => mats.push(x.name)); });
+    result[name] = {
+      size: size.toArray().map(v => +v.toFixed(3)),
+      center: center.toArray().map(v => +v.toFixed(3)),
+      minY: +b.min.y.toFixed(3),
+      materials: [...new Set(mats)],
+    };
+  }
+  return result;
+}
+
+const builtCache = new Map();
+async function getBuilt(themeId) {
+  if (!builtCache.has(themeId)) builtCache.set(themeId, await buildScene(themeId));
+  return builtCache.get(themeId);
+}
+
+window.StageRender = {
+  probe,
+  async render(themeId) {
+    const built = await getBuilt(themeId);
+    built.base.visible = true;
+    built.fx.visible = true;
+    const base = renderBase(built);
+    const fx = renderFx(built);
+    return { base, fx };
+  },
+  async screenshot(themeId) {
+    const built = await getBuilt(themeId);
+    built.base.visible = true;
+    built.fx.visible = true;
+    built.fx.visible = false;
+    renderer.setClearColor(0x05050c, 1);
+    if (!composer) ensureComposer(built.scene, built.theme.bloom);
+    composer.render();
+    return true;
+  },
+  themes: Object.keys(STAGE_THEMES),
+};
+
+window.__stageReady = Promise.all(MODEL_NAMES.map(loadModel)).then(() => true);
