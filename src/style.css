@@ -64,6 +64,10 @@ body {
 }
 .ta { resize: vertical; }
 .unit-preview { font-size: 12px; line-height: 1.5; padding: 6px; background: var(--bg); border-radius: 7px; }
+.import-preview { font-size: 12px; line-height: 1.5; padding: 8px; background: var(--bg); border-radius: 7px; margin: 8px 0; max-height: 220px; overflow-y: auto; }
+.import-preview ul { margin: 4px 0; padding-left: 18px; }
+.import-preview .warn { color: #b7791f; }
+.import-preview i { color: var(--muted); font-style: normal; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
 .hint { font-size: 12px; margin-top: 6px; }
@@ -77,12 +81,18 @@ body {
   font-size: 13px;
 }
 .word-list li {
-  display: flex; align-items: center; gap: 8px;
-  padding: 6px 8px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 6px; border-bottom: 1px solid var(--border);
 }
-.w-word { font-weight: 700; min-width: 80px; }
-.w-meaning { color: var(--muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.w-meta { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.w-idx { color: var(--muted); font-size: 11px; width: 20px; text-align: right; flex: none; }
+.w-edit { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.w-edit .in { padding: 3px 6px; font-size: 12px; }
+.w-text { font-weight: 600; }
+.w-meaning { color: var(--muted); }
+.w-type { width: 62px; flex: none; padding: 3px 4px; font-size: 12px; }
+.w-meta { font-size: 11px; color: var(--muted); white-space: nowrap; flex: none; }
+.w-ops { display: flex; flex-direction: column; gap: 2px; flex: none; }
+.w-ops .btn { padding: 1px 6px; font-size: 10px; line-height: 1.4; }
 
 /* 按钮 */
 .btn {
@@ -145,6 +155,12 @@ body {
 .rng { width: 100%; accent-color: var(--accent); margin: 4px 0; }
 .controls { display: flex; gap: 8px; align-items: center; justify-content: center; }
 .play-hint { text-align: center; margin-top: -4px; }
+.layout-row {
+  display: flex; gap: 10px; align-items: center; justify-content: center;
+  flex-wrap: wrap;
+}
+.layout-row .field.inline { display: flex; align-items: center; gap: 6px; margin-bottom: 0; }
+.layout-row .sel { width: auto; padding: 4px 8px; }
 
 /* 右栏 */
 .field { display: block; font-size: 12px; color: var(--muted); margin-bottom: 12px; }

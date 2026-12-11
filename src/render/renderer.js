@@ -1,12 +1,20 @@
-// 四宫格节拍闪读渲染器：1920×1080 逻辑分辨率 canvas。
+// 节拍闪读渲染器：1920×1080 逻辑分辨率 canvas。
 // 纯渲染函数：renderFrame(ctx, state) 幂等地画一帧；不管理播放循环。
+// W-003 P1：版式参数化（quad 2×2 / double rows×cols 默认 2×1 / single 1×1 铺满），
+// 不换行、不分页，过长自动缩字号；格位点亮沿用引擎的洗牌序。
 // 星空粒子 / 网格 / 波浪边框 / 辉光 / 渐变描边标题均由参数包驱动。
 
 import { getTheme } from '../themes.js';
 import { normalizeThemeParams } from '../theme-params.js';
+import { computeGridRects, effectiveLayout, pickFontSize, EN_FONT, CN_FONT } from './layout.js';
 
 export const W = 1920;
 export const H = 1080;
+
+/** 版式内容盒子：避开标题区与词带区。 */
+export const CONTENT_BOX = { x: 140, y: 220, w: W - 280, h: H - 220 - 200 };
+/** 最小字号（1920×1080 逻辑分辨率下）。 */
+export const MIN_FONT_PX = 32;
 
 const STAR_CACHE = new Map();
 
@@ -36,11 +44,11 @@ function hashSeed(str) {
 
 /**
  * 绘制一帧。
- * @param {CanvasRenderingContext2D} ctx
  * @param {object} state
- *   themeId, params, title, subtitle, words, currentIndex, currentCell,
- *   currentSyllableIndex, bgImage, bgColor, bgmName, credit, showPills,
- *   time (ms), beatPhase (0-1)
+ *   themeId, themeParams, title, subtitle, words(条目数组), currentIndex,
+ *   currentCell, currentSyllableIndex(当前点亮单元序), entryCells(当前条目格位表),
+ *   currentRole, layout('quad'|'double'|'single'), gridRows, gridCols,
+ *   bgImage, bgmName, credit, showPills, time(ms), beatPhase(0-1)
  */
 export function renderFrame(ctx, state) {
   const theme = getTheme(state.themeId);
@@ -166,26 +174,39 @@ function setDash(ctx, params) {
   else ctx.setLineDash([]);
 }
 
-function drawCells(ctx, theme, state, params, time, beatPhase, intensity) {
-  const cx = W / 2, cy = H / 2 + 30;
-  const cw = 700, ch = 300;
-  const gapX = 40, gapY = 40;
-  const positions = [
-    [cx - gapX / 2 - cw, cy - gapY / 2 - ch],
-    [cx + gapX / 2, cy - gapY / 2 - ch],
-    [cx - gapX / 2 - cw, cy + gapY / 2],
-    [cx + gapX / 2, cy + gapY / 2],
-  ];
-  const item = state.words[state.currentIndex];
+/** 当前条目 + 版式状态：格位矩形、点亮集合、激活格。 */
+function layoutState(state) {
+  const item = state.words && state.words[state.currentIndex];
+  const layout = effectiveLayout(state.layout, item ? item.type : 'word');
+  const rects = computeGridRects(layout, state.gridRows, state.gridCols, CONTENT_BOX);
+  const entryCells = Array.isArray(state.entryCells) && state.entryCells.length
+    ? state.entryCells
+    : [0];
+  // 已点亮格：当前单元（含补白停在最后单元）之前的所有格位
+  const unitIdx = Math.max(0, Number.isFinite(state.currentSyllableIndex) ? state.currentSyllableIndex : 0);
+  const litSet = new Set();
+  for (let u = 0; u <= unitIdx && u < entryCells.length; u++) litSet.add(entryCells[u]);
+  const activeCell = Math.max(0, Math.min(rects.length - 1, Number(state.currentCell) || 0));
+  return { item, layout, rects, entryCells, litSet, activeCell };
+}
 
-  positions.forEach(([x, y], i) => {
+function drawCells(ctx, theme, state, params, time, beatPhase, intensity) {
+  const ls = layoutState(state);
+  const item = ls.item;
+  const isSingle = ls.layout === 'single';
+
+  ls.rects.forEach((rect, i) => {
+    const { x, y, w, h } = rect;
     const isMale = i % 2 === 0;
     const colors = isMale ? theme.cells.male : theme.cells.female;
-    const active = state.currentCell === i;
-    const path = cellPath(x, y, cw, ch, params, time, beatPhase, i);
+    const lit = ls.litSet.has(i);
+    const active = state.currentIndex >= 0 && ls.activeCell === i && lit;
+    const path = cellPath(x, y, w, h, params, time, beatPhase, i);
 
     ctx.save();
-    ctx.fillStyle = active ? colors[0] : (theme.dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.06)');
+    ctx.fillStyle = active ? colors[0]
+      : lit ? (theme.dark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.28)')
+      : (theme.dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.06)');
     ctx.fill(path);
     setDash(ctx, params);
     ctx.strokeStyle = active ? colors[1] : theme.grid.color;
@@ -203,44 +224,83 @@ function drawCells(ctx, theme, state, params, time, beatPhase, intensity) {
     }
     ctx.restore();
 
-    if (active && item && state.currentSyllableIndex != null) {
+    // 格位标签（single 铺满格不标领读/跟读）
+    if (!isSingle) {
       ctx.save();
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      const count = state.currentSyllableIndex + 1;
-      for (let d = 0; d < count; d++) {
-        ctx.beginPath();
-        ctx.arc(x + 40 + d * 26, y + ch - 36, 10, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.fillStyle = theme.text.secondary;
+      ctx.font = `600 26px ${CN_FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(isMale ? '领读' : '跟读', x + 28, y + 22);
       ctx.restore();
     }
 
-    ctx.save();
-    ctx.fillStyle = theme.text.secondary;
-    ctx.font = '600 26px system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(isMale ? '领读' : '跟读', x + 28, y + 22);
-    ctx.restore();
+    // 已点亮格内绘制条目文本（当前格高亮，其余已点亮格降透明度）
+    if (item && lit) {
+      drawEntryInBox(ctx, theme, item, { x, y, w, h }, params, intensity, isSingle, active);
+      if (active && !isSingle && state.currentSyllableIndex != null) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        const count = Math.max(1, state.currentSyllableIndex + 1);
+        const dotR = Math.max(7, Math.min(11, w / 60));
+        for (let d = 0; d < Math.min(count, 12); d++) {
+          ctx.beginPath();
+          ctx.arc(x + 40 + d * (dotR * 2 + 8), y + h - 36, dotR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
   });
+}
 
-  if (item) {
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+/** 在格内绘制条目：主文本自适应缩字号（不换行），single 版式加音标与中文。 */
+function drawEntryInBox(ctx, theme, item, rect, params, intensity, isSingle, active) {
+  const text = String(item.text ?? item.word ?? '');
+  if (!text) return;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.globalAlpha = active ? 1 : 0.62;
+
+  if (isSingle) {
+    // 单格铺满：词条 + 音标 + 中文
+    const mainSize = pickFontSize(text, rect.w, rect.h * 0.42, MIN_FONT_PX, 0.5);
     ctx.shadowColor = params.glow;
     ctx.shadowBlur = 10 + 22 * intensity;
     ctx.fillStyle = theme.text.primary;
-    ctx.font = '900 96px system-ui, sans-serif';
-    ctx.fillText(item.word, cx, cy - 8);
+    ctx.font = `900 ${mainSize}px ${EN_FONT}`;
+    ctx.fillText(text, rect.x + rect.w / 2, rect.y + rect.h * 0.38);
+    ctx.shadowBlur = 0;
+    let nextY = rect.y + rect.h * 0.38 + mainSize * 0.72;
+    if (item.phonetic) {
+      ctx.fillStyle = theme.text.secondary;
+      ctx.font = `400 ${Math.min(46, rect.h * 0.09)}px ${EN_FONT}`;
+      ctx.fillText(item.phonetic, rect.x + rect.w / 2, nextY);
+      nextY += Math.min(46, rect.h * 0.09) * 1.4;
+    }
+    if (item.meaning) {
+      const cnSize = pickFontSize(item.meaning, rect.w, 56, MIN_FONT_PX, 1.0);
+      ctx.fillStyle = theme.text.secondary;
+      ctx.font = `700 ${cnSize}px ${CN_FONT}`;
+      ctx.fillText(item.meaning, rect.x + rect.w / 2, nextY + 10);
+    }
+  } else {
+    const mainSize = pickFontSize(text, rect.w, rect.h * 0.44, MIN_FONT_PX, 0.52);
+    ctx.shadowColor = params.glow;
+    ctx.shadowBlur = 10 + 22 * intensity;
+    ctx.fillStyle = theme.text.primary;
+    ctx.font = `900 ${mainSize}px ${EN_FONT}`;
+    ctx.fillText(text, rect.x + rect.w / 2, rect.y + rect.h / 2 - 10);
     ctx.shadowBlur = 0;
     if (item.meaning) {
-      ctx.font = '400 44px system-ui, sans-serif';
+      const cnSize = Math.min(40, rect.h * 0.13);
       ctx.fillStyle = theme.text.secondary;
-      ctx.fillText(item.meaning, cx, cy + 78);
+      ctx.font = `400 ${cnSize}px ${CN_FONT}`;
+      ctx.fillText(item.meaning, rect.x + rect.w / 2, rect.y + rect.h / 2 + mainSize * 0.62 + 8);
     }
-    ctx.restore();
   }
+  ctx.restore();
 }
 
 function cellPath(x, y, w, h, params, time, beatPhase, index) {
@@ -281,7 +341,8 @@ function drawTitle(ctx, theme, state, params) {
     g.addColorStop(0, theme.accent);
     g.addColorStop(0.5, theme.text.primary);
     g.addColorStop(1, theme.accent);
-    ctx.font = '900 76px system-ui, sans-serif';
+    const titleSize = pickFontSize(state.title, 1000, 76, MIN_FONT_PX, 0.9);
+    ctx.font = `900 ${titleSize}px ${/[\u4e00-\u9fff]/.test(state.title) ? CN_FONT : EN_FONT}`;
     ctx.lineWidth = Math.max(2, params.lineWidth / 2);
     ctx.strokeStyle = theme.dark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.22)';
     ctx.strokeText(state.title, W / 2, 38);
@@ -292,7 +353,7 @@ function drawTitle(ctx, theme, state, params) {
     ctx.shadowBlur = 0;
   }
   if (state.subtitle) {
-    ctx.font = '400 34px system-ui, sans-serif';
+    ctx.font = `400 34px ${/[\u4e00-\u9fff]/.test(state.subtitle) ? CN_FONT : EN_FONT}`;
     ctx.fillStyle = theme.text.secondary;
     ctx.fillText(state.subtitle, W / 2, 130);
   }
@@ -301,30 +362,53 @@ function drawTitle(ctx, theme, state, params) {
 
 function drawPills(ctx, theme, state) {
   if (!state.words.length) return;
-  const pillW = 120, pillH = 44, gap = 14;
-  const total = state.words.length * (pillW + gap) - gap;
-  let x = (W - total) / 2;
-  const y = H - 130;
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '500 24px system-ui, sans-serif';
-  state.words.forEach((w, i) => {
-    const active = i === state.currentIndex;
-    ctx.fillStyle = active ? theme.accent : 'rgba(255,255,255,0.10)';
-    roundRect(ctx, x, y, pillW, pillH, 22);
-    ctx.fill();
-    ctx.fillStyle = active ? '#fff' : theme.text.secondary;
-    ctx.fillText(w.word, x + pillW / 2, y + pillH / 2 + 1, pillW - 12);
-    x += pillW + gap;
-  });
+  const gap = 14;
+  const rowsMax = 3;
+  const count = state.words.length;
+  // 自适应胶囊宽度：300 条也能排下（每行多列、最多 3 行，超出折叠）
+  const maxRowW = W - 120;
+  let pillW = Math.floor((maxRowW - gap) / Math.min(count, 10)) - gap;
+  pillW = Math.max(56, Math.min(120, pillW));
+  const pillH = 44;
+  const perRow = Math.max(1, Math.floor((maxRowW + gap) / (pillW + gap)));
+  const rowsNeeded = Math.ceil(count / perRow);
+  const shown = Math.min(count, perRow * rowsMax);
+  const rowsShown = Math.min(rowsNeeded, rowsMax);
+  const startY = H - 130 - (rowsShown - 1) * (pillH + 10);
+  ctx.font = '500 24px ' + EN_FONT;
+  let idx = 0;
+  for (let r = 0; r < rowsShown && idx < shown; r++) {
+    const inRow = Math.min(perRow, shown - r * perRow);
+    const rowW = inRow * (pillW + gap) - gap;
+    let x = (W - rowW) / 2;
+    const y = startY + r * (pillH + 10);
+    for (let c = 0; c < inRow; c++, idx++) {
+      const active = idx === state.currentIndex;
+      ctx.fillStyle = active ? theme.accent : 'rgba(255,255,255,0.10)';
+      roundRect(ctx, x, y, pillW, pillH, 22);
+      ctx.fill();
+      ctx.fillStyle = active ? '#fff' : theme.text.secondary;
+      const label = String(state.words[idx].text ?? state.words[idx].word ?? '');
+      ctx.fillText(label, x + pillW / 2, y + pillH / 2 + 1, pillW - 12);
+      x += pillW + gap;
+    }
+  }
+  if (count > shown) {
+    ctx.fillStyle = theme.text.secondary;
+    ctx.font = '500 22px ' + CN_FONT;
+    ctx.textAlign = 'right';
+    ctx.fillText(`+${count - shown}`, W - 50, startY + rowsShown * (pillH + 10) + 8);
+  }
   ctx.restore();
 }
 
 function drawFooter(ctx, theme, state) {
   ctx.save();
   ctx.textBaseline = 'bottom';
-  ctx.font = '400 24px system-ui, sans-serif';
+  ctx.font = '400 24px ' + CN_FONT;
   ctx.textAlign = 'left';
   ctx.fillStyle = theme.text.secondary;
   ctx.fillText('♪ ' + (state.bgmName || theme.bgmLabel || ''), 40, H - 36);

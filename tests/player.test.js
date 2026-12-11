@@ -1,6 +1,7 @@
 // 播放器单元测试：node tests/player.test.js
 // 覆盖：(1) 按播放时钟逐拍驱动整份词表直到 totalBeats 才自然结束；
-//       (2) pause/stop 清理所有朗读与节拍定时器，恢复不重复触发。
+//       (2) pause/stop 清理所有朗读与节拍定时器，恢复不重复触发；
+//       (3) 朗读队列 = 领读 + 跟读（每条目 2 次）；跟读关闭只排领读。
 import { Player } from '../src/play/player.js';
 
 let passed = 0, failed = 0;
@@ -82,8 +83,8 @@ console.log('[beat-driven playback]');
   ok(player.playing, 'play() 进入播放态');
   eq(player.timeline.totalBeats, 64, '12 词样本理论总拍数 64');
   eq(player.timeline.beatTimeline.length, 64, '播放器可用的逐拍映射长度 64');
-  eq(player._voiceQueue.length, 12, '12 个词各有一条朗读队列');
-  eq(player._voiceTimers.size, 12, '12 个朗读定时器已挂起');
+  eq(player._voiceQueue.length, 24, '12 条条目各排 2 次朗读（领读 + 跟读）');
+  eq(player._voiceTimers.size, 24, '24 个朗读定时器已挂起');
   ok(!!player._uiTimer, '节拍定时器已挂起');
 
   clearTimeout(player._uiTimer);
@@ -116,7 +117,7 @@ console.log('[pause/resume/stop cleanup]');
   const player = new Player(opts());
   player.build();
   player.play();
-  eq(player._voiceTimers.size, 12, '播放中 12 个朗读定时器');
+  eq(player._voiceTimers.size, 24, '播放中 24 个朗读定时器');
 
   player.pause();
   eq(player.paused, true, 'pause() 进入暂停');
@@ -126,7 +127,7 @@ console.log('[pause/resume/stop cleanup]');
 
   player.resume();
   eq(player.paused, false, 'resume() 恢复播放');
-  eq(player._voiceTimers.size, 12, '恢复补齐暂停点之后的朗读条目');
+  eq(player._voiceTimers.size, 24, '恢复补齐暂停点之后的朗读条目');
   ok(!!player._uiTimer, '恢复重新挂起节拍定时器');
   ok(player._voiceQueue.every(item => !item.done), '恢复本身不会把条目标记为已读');
 
@@ -134,7 +135,7 @@ console.log('[pause/resume/stop cleanup]');
   player.pause();
   player._voiceQueue[0].done = true;
   player.resume();
-  eq(player._voiceTimers.size, 11, '已朗读条目不重复触发（11 条待读）');
+  eq(player._voiceTimers.size, 23, '已朗读条目不重复触发（23 条待读）');
 
   player.stop();
   eq(player.playing, false, 'stop() 停止播放');
@@ -173,6 +174,34 @@ console.log('[loop duration]');
   now = t0 + 128 * 500 + 1;
   player._tick();
   eq(ended, 1, '循环 2 遍在 128 拍后自然结束');
+}
+
+// ---------- 跟读开关：队列只排领读，时长缩短 ----------
+console.log('[follow toggle]');
+{
+  const frames = [];
+  let ended = 0;
+  const player = new Player({ ...opts(), followEnabled: false, onFrame(f) { frames.push(f); }, onEnd() { ended++; } });
+  let now = 0;
+  player._now = () => now;
+  player.build();
+  player.play();
+  eq(player.timeline.totalBeats, 32, '跟读关闭：12 词样本总拍数 = 32');
+  eq(player._voiceQueue.length, 12, '跟读关闭：12 条各排 1 次领读朗读');
+  ok(player._voiceQueue.every(i => i.role === 'male'), '跟读关闭：朗读队列全部为领读');
+  clearTimeout(player._uiTimer);
+  const t0 = player.t0;
+  for (let b = 0; b < player.timeline.totalBeats; b++) {
+    now = t0 + b * 500 + 10;
+    clearTimeout(player._uiTimer);
+    player._tick();
+  }
+  eq(frames.length, 32, '跟读关闭：完整驱动 32 帧');
+  eq(frames.every(f => f.role === 'male'), true, '跟读关闭：所有帧 role = male');
+  ok(frames.every(f => Array.isArray(f.entryCells) && f.entryCells.length > 0), 'onFrame 携带条目格位表');
+  now = t0 + 32 * 500 + 1;
+  player._tick();
+  eq(ended, 1, '跟读关闭：32 拍后自然结束');
 }
 
 // 还原全局

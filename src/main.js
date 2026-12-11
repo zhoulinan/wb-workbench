@@ -1,16 +1,26 @@
-// 工作台主界面：三栏布局 + 高级参数微调 + BGM + TTS 声音选择。
-import { estimateSyllables, effectiveSyllables, beatLayout, scheduleBeats, BPM_OPTIONS, SPEED_LABELS } from './beat/engine.js';
+// 工作台主界面：三栏布局 + 条目管理（word/phrase/sentence）+ 三种版式 + 导入文件 + BGM + TTS。
+import {
+  scheduleBeats, entryBeatPlan, detectType, effectiveEntrySyllables, BPM_OPTIONS, SPEED_LABELS, IMPORT_MAX_ENTRIES,
+} from './beat/engine.js';
 import { THEMES, getTheme } from './themes.js';
-import { defaultThemeParams, normalizeThemeParams, defaultBgmForTheme, defaultBgmVolumeForTheme, BORDER_SHAPES, LINE_STYLES, BACKGROUND_TYPES } from './theme-params.js';
+import { defaultThemeParams, normalizeThemeParams, defaultBgmForTheme, defaultBgmVolumeForTheme } from './theme-params.js';
 import { BGM_TRACKS, getTrack } from './bgm.js';
 import { listEnglishVoices, groupVoices, pickDefaultVoice } from './voice.js';
 import { renderFrame } from './render/renderer.js';
+import { LAYOUT_LABELS, effectiveLayout, isOverlongSentence } from './render/layout.js';
+import { decodeImportBuffer, parseImportText, overlongHint } from './importer.js';
+import { buildFontFaceCss } from './fonts.js';
+import andikaRegularUrl from './assets/fonts/Andika-Regular.woff2?url';
+import andikaRegularExtUrl from './assets/fonts/Andika-RegularExt.woff2?url';
+import andikaBoldUrl from './assets/fonts/Andika-Bold.woff2?url';
+import andikaBoldExtUrl from './assets/fonts/Andika-BoldExt.woff2?url';
 import { Player } from './play/player.js';
 import { buildStandaloneHtml } from './export/exporter.js';
 
-const MAX_WORDS = 30;
+const MAX_ENTRIES = IMPORT_MAX_ENTRIES;
 const state = {
-  words: [],          // [{word, meaning, syllables}]
+  entries: [],        // [{id, text, type, phonetic, meaning, syllables}]
+  nextId: 1,
   title: '单词节拍闪读',
   subtitle: '跟着节拍大声读',
   themeId: THEMES[0].id,
@@ -24,10 +34,23 @@ const state = {
   loopCount: 1,
   leadEnabled: true,
   followEnabled: true,
+  layout: 'auto',     // auto | quad | double | single
+  gridRows: 2,        // double 版式行数（默认 2×1）
+  gridCols: 1,        // double 版式列数
   credit: '技术支持 · WB-Workbench',
   bgImage: null,
   bgImageDataUrl: null,
 };
+
+// Andika 字体：本地资源加载（构建时内联为 data URI，无外部请求）
+document.head.appendChild(Object.assign(document.createElement('style'), {
+  textContent: buildFontFaceCss({
+    regular: andikaRegularUrl,
+    regularExt: andikaRegularExtUrl,
+    bold: andikaBoldUrl,
+    boldExt: andikaBoldExtUrl,
+  }),
+}));
 
 const $ = sel => document.querySelector(sel);
 const app = $('#app');
@@ -43,11 +66,12 @@ app.innerHTML = `
     </div>
   </header>
   <main class="wb-main">
-    <!-- 左栏：单词录入 -->
+    <!-- 左栏：条目录入 -->
     <section class="col col-left">
       <div class="tabs">
         <button class="tab active" data-tab="bank">按词库</button>
         <button class="tab" data-tab="custom">自定义</button>
+        <button class="tab" data-tab="import">导入文件</button>
       </div>
       <div id="tabBank" class="tab-body">
         <div class="row">
@@ -61,12 +85,18 @@ app.innerHTML = `
         <div id="unitPreview" class="unit-preview muted">选择单元后可预览</div>
       </div>
       <div id="tabCustom" class="tab-body hidden">
-        <textarea id="customInput" class="ta" rows="6" placeholder="每行：word 释义&#10;例如：apple 苹果"></textarea>
+        <textarea id="customInput" class="ta" rows="6" placeholder="每行一条，支持：&#10;apple 苹果&#10;good morning 早上好（2+ 空格或 Tab 分隔）&#10;I like apples. 我喜欢苹果。"></textarea>
         <button id="btnParse" class="btn small">解析并加入</button>
-        <div class="hint muted">每行「单词 释义」，支持音节自动估算</div>
+        <div class="hint muted">类型自动识别：1 词=单词，2–4 词=短语，含 .?! 或 >4 词=句子</div>
+      </div>
+      <div id="tabImport" class="tab-body hidden">
+        <input id="inImportFile" type="file" accept=".txt,.csv,text/plain,text/csv" class="in">
+        <div class="hint muted">.txt / .csv，UTF-8 优先，自动识别 GBK；每行「英文」「英文<Tab>中文」「英文  中文」；CSV 可选列 text,meaning,type</div>
+        <div id="importPreview" class="import-preview muted">选择文件后显示导入预览</div>
+        <button id="btnImportConfirm" class="btn small" disabled>确认导入</button>
       </div>
       <div class="list-head">
-        <span>当前词序（<span id="wordCount">0</span>/30）</span>
+        <span>当前条目（<span id="wordCount">0</span>/300）</span>
         <button id="btnClear" class="btn tiny danger">清空</button>
       </div>
       <ol id="wordList" class="word-list"></ol>
@@ -76,6 +106,27 @@ app.innerHTML = `
     <section class="col col-center">
       <div class="canvas-wrap" id="canvasWrap">
         <canvas id="cv" width="1920" height="1080"></canvas>
+      </div>
+      <div class="layout-row" id="layoutRow">
+        <label class="field inline">版式
+          <select id="selLayout" class="sel">
+            <option value="auto">按类型推荐</option>
+            <option value="quad">四宫格（2×2）</option>
+            <option value="double">双排格</option>
+            <option value="single">单格铺满</option>
+          </select>
+        </label>
+        <label class="field inline" id="gridRowField">行数
+          <select id="selGridRows" class="sel">
+            ${[1, 2, 3].map(n => `<option value="${n}" ${n === 2 ? 'selected' : ''}>${n}</option>`).join('')}
+          </select>
+        </label>
+        <label class="field inline" id="gridColField">列数
+          <select id="selGridCols" class="sel">
+            ${[1, 2, 3, 4].map(n => `<option value="${n}" ${n === 1 ? 'selected' : ''}>${n}</option>`).join('')}
+          </select>
+        </label>
+        <span id="layoutInfo" class="muted small"></span>
       </div>
       <div class="theme-row" id="themeRow"></div>
       <details class="adv-panel" id="advPanel">
@@ -112,7 +163,7 @@ app.innerHTML = `
         <button id="btnFull" class="btn">⛶ 全屏</button>
         <span id="bpmInfo" class="muted small"></span>
       </div>
-      <div id="playHint" class="play-hint muted small">0 词 · 点击播放</div>
+      <div id="playHint" class="play-hint muted small">0 条 · 点击播放</div>
     </section>
 
     <!-- 右栏：参数 -->
@@ -163,7 +214,7 @@ app.innerHTML = `
 
 // ---------- 左栏：词库 ----------
 let bankData = null;
-let unitPreviewWords = [];
+let unitPreviewEntries = [];
 
 async function loadBank() {
   try {
@@ -194,77 +245,206 @@ function onUnitChange() {
   const grade = $('#selGrade').value, book = $('#selBook').value;
   const i = Number($('#selUnit').value || 0);
   const unit = bankData?.grades?.[grade]?.books?.[book]?.units?.[i];
-  unitPreviewWords = unit?.words || [];
-  $('#unitPreview').textContent = unitPreviewWords.length
-    ? `${unit.name}：${unitPreviewWords.length} 词，如 ${unitPreviewWords.slice(0, 3).map(w => w.word).join('、')}…`
+  unitPreviewEntries = (unit?.words || []).map(w => ({
+    text: w.word, phonetic: w.phonetic || '', meaning: w.meaning || '',
+    type: 'word', syllables: w.syllables,
+  }));
+  $('#unitPreview').textContent = unit?.words?.length
+    ? `${unit.name}：${unit.words.length} 词，如 ${unit.words.slice(0, 3).map(w => w.word).join('、')}…`
     : `${unit?.name || ''}：该单元词表待补充`;
 }
 
 $('#selGrade').addEventListener('change', onGradeChange);
 $('#selBook').addEventListener('change', onBookChange);
 $('#selUnit').addEventListener('change', onUnitChange);
-$('#btnAddUnit').addEventListener('click', () => {
-  addWords(unitPreviewWords.map(w => ({ word: w.word, meaning: w.meaning, syllables: w.syllables })));
-});
+$('#btnAddUnit').addEventListener('click', () => addEntries(unitPreviewEntries));
 
 // ---------- 左栏：自定义 ----------
 $('#btnParse').addEventListener('click', () => {
   const text = $('#customInput').value || '';
-  const parsed = [];
-  for (const line of text.split(/\r?\n/)) {
-    const t = line.trim();
-    if (!t) continue;
-    const m = t.match(/^(\S+)\s+(.*)$/);
-    if (!m) continue;
-    parsed.push({ word: m[1], meaning: m[2] });
+  const result = parseImportText(text, { format: 'txt', existing: state.entries.map(e => e.text) });
+  if (!result.items.length) {
+    alert(result.errors.length
+      ? `未解析到有效词条：\n${result.errors.slice(0, 5).map(e => `第${e.lineNo}行 ${e.reason}`).join('\n')}`
+      : '未解析到词条，请每行填写一条内容');
+    return;
   }
-  if (!parsed.length) { alert('未解析到词条，请按「word 释义」每行一条填写'); return; }
-  addWords(parsed);
-  $('#customInput').value = '';
+  if (result.errors.length) {
+    alert(`已跳过 ${result.errors.length} 行无效内容：\n${result.errors.slice(0, 5).map(e => `第${e.lineNo}行 ${e.reason}`).join('\n')}`);
+  }
+  const added = addEntries(result.items, { confirmOverlong: true });
+  if (added > 0) $('#customInput').value = '';
 });
 
-function addWords(list) {
-  for (const w of list) {
-    if (state.words.length >= MAX_WORDS) { alert('词序上限 30 词'); break; }
-    if (!w.word) continue;
-    state.words.push({
-      word: w.word,
-      meaning: w.meaning || '',
-      syllables: effectiveSyllables(w),
+/** 加入条目：归一化（类型/音节）+ 上限 + 超长句确认。返回实际加入数。 */
+function addEntries(list, { confirmOverlong = true } = {}) {
+  const pending = [];
+  for (const raw of list) {
+    const text = String(raw.text ?? raw.word ?? '').trim();
+    if (!text) continue;
+    if (state.entries.length + pending.length >= MAX_ENTRIES) {
+      alert(`条目上限 ${MAX_ENTRIES} 条，超出部分未加入`); break;
+    }
+    const type = raw.type || detectType(text);
+    pending.push({
+      id: state.nextId++,
+      text,
+      type,
+      phonetic: raw.phonetic || '',
+      meaning: raw.meaning || '',
+      syllables: effectiveEntrySyllables({ text, type, syllables: raw.syllables }),
     });
+  }
+  const overlong = pending.filter(p => p.type === 'sentence' && isOverlongSentence(p.text));
+  if (confirmOverlong && overlong.length) {
+    const ok = window.confirm(overlongHint(overlong.length) + '\n仍要加入吗？（取消 = 放弃本批）');
+    if (!ok) return 0;
+  }
+  state.entries.push(...pending);
+  renderWordList();
+  updateBpmInfo();
+  return pending.length;
+}
+
+function updateEntry(i, patch) {
+  const e = state.entries[i];
+  if (!e) return;
+  Object.assign(e, patch);
+  if (patch.text != null) {
+    // 文本被修改 → 重估类型与音节（手动选过的类型也被覆盖）
+    e.text = String(e.text).trim();
+    e.type = detectType(e.text);
+    e.syllables = effectiveEntrySyllables(e);
+  }
+  if (patch.type != null) {
+    e.type = patch.type;
+    e.syllables = effectiveEntrySyllables({ text: e.text, type: e.type });
   }
   renderWordList();
   updateBpmInfo();
 }
-function removeWord(i) { state.words.splice(i, 1); renderWordList(); updateBpmInfo(); }
-$('#btnClear').addEventListener('click', () => { state.words = []; renderWordList(); updateBpmInfo(); });
+
+function moveEntry(i, dir) {
+  const j = i + dir;
+  if (j < 0 || j >= state.entries.length) return;
+  const [e] = state.entries.splice(i, 1);
+  state.entries.splice(j, 0, e);
+  renderWordList();
+  updateBpmInfo();
+}
+function removeEntry(i) { state.entries.splice(i, 1); renderWordList(); updateBpmInfo(); }
+$('#btnClear').addEventListener('click', () => { state.entries = []; renderWordList(); updateBpmInfo(); });
 
 function renderWordList() {
   const ol = $('#wordList');
-  $('#wordCount').textContent = state.words.length;
-  ol.innerHTML = state.words.map((w, i) => {
-    const { bars, beats } = beatLayout(w.syllables);
-    return `<li>
-      <span class="w-word">${esc(w.word)}</span>
-      <span class="w-meaning">${esc(w.meaning || '')}</span>
-      <span class="w-meta">${w.syllables} 音节 · ${bars}小节·${beats}拍</span>
-      <button class="btn tiny danger" data-rm="${i}">移除</button>
+  $('#wordCount').textContent = state.entries.length;
+  ol.innerHTML = state.entries.map((e, i) => {
+    const plan = entryBeatPlan(e, state.followEnabled);
+    return `<li data-i="${i}">
+      <span class="w-idx">${i + 1}</span>
+      <span class="w-edit">
+        <input class="in w-text" value="${esc(e.text)}" title="原文">
+        <input class="in w-meaning" value="${esc(e.meaning || '')}" title="释义" placeholder="释义">
+      </span>
+      <select class="sel w-type">
+        <option value="word" ${e.type === 'word' ? 'selected' : ''}>单词</option>
+        <option value="phrase" ${e.type === 'phrase' ? 'selected' : ''}>短语</option>
+        <option value="sentence" ${e.type === 'sentence' ? 'selected' : ''}>句子</option>
+      </select>
+      <span class="w-meta">${e.syllables}音节 · ${plan.bars}小节·${plan.beats}拍</span>
+      <span class="w-ops">
+        <button class="btn tiny" data-up="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button class="btn tiny" data-down="${i}" ${i === state.entries.length - 1 ? 'disabled' : ''}>↓</button>
+        <button class="btn tiny danger" data-rm="${i}">✕</button>
+      </span>
     </li>`;
   }).join('');
-  ol.querySelectorAll('[data-rm]').forEach(b =>
-    b.addEventListener('click', () => removeWord(Number(b.dataset.rm))));
+  ol.querySelectorAll('li').forEach(li => {
+    const i = Number(li.dataset.i);
+    li.querySelector('.w-text').addEventListener('change', ev => updateEntry(i, { text: ev.target.value }));
+    li.querySelector('.w-meaning').addEventListener('change', ev => updateEntry(i, { meaning: ev.target.value }));
+    li.querySelector('.w-type').addEventListener('change', ev => updateEntry(i, { type: ev.target.value }));
+    li.querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', () => moveEntry(i, -1)));
+    li.querySelectorAll('[data-down]').forEach(b => b.addEventListener('click', () => moveEntry(i, 1)));
+    li.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => removeEntry(i)));
+  });
   updatePlayUi();
 }
 function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
 
+// ---------- 左栏：导入文件 ----------
+let importResult = null;
+$('#inImportFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  importResult = null;
+  $('#btnImportConfirm').disabled = true;
+  if (!f) { $('#importPreview').textContent = '选择文件后显示导入预览'; return; }
+  const buf = await f.arrayBuffer();
+  const text = decodeImportBuffer(buf);
+  const format = /\.csv$/i.test(f.name) ? 'csv' : 'txt';
+  importResult = parseImportText(text, { format, existing: state.entries.map(en => en.text) });
+  renderImportPreview(f.name);
+});
+$('#btnImportConfirm').addEventListener('click', () => {
+  if (!importResult || !importResult.items.length) return;
+  const overlong = importResult.stats.overlong;
+  if (overlong > 0 && !window.confirm(overlongHint(overlong) + '\n仍要导入吗？')) return;
+  addEntries(importResult.items, { confirmOverlong: false });
+  importResult = null;
+  $('#inImportFile').value = '';
+  $('#importPreview').textContent = '导入完成。选择文件后显示导入预览';
+  $('#btnImportConfirm').disabled = true;
+});
+function renderImportPreview(fileName) {
+  const { items, errors, stats } = importResult;
+  const dist = `${stats.typeCounts.word} 单词 / ${stats.typeCounts.phrase} 短语 / ${stats.typeCounts.sentence} 句子`;
+  const lines = [];
+  lines.push(`<b>${esc(fileName)}</b>：${stats.totalLines} 行，可导入 <b>${items.length}</b> 条`);
+  lines.push(`类型分布：${dist}`);
+  if (stats.deduped) lines.push(`去重：跳过 ${stats.deduped} 条重复`);
+  if (stats.overlong) lines.push(`<span class="warn">⚠ ${esc(overlongHint(stats.overlong))}</span>`);
+  if (stats.truncated) lines.push(`<span class="warn">⚠ 超出上限：跳过 ${stats.truncated} 条</span>`);
+  if (errors.length) {
+    lines.push(`<span class="warn">错误行（已跳过 ${errors.length} 行）：</span>`);
+    lines.push('<ul>' + errors.slice(0, 8).map(e => `<li>第${e.lineNo}行：${esc(e.reason)} · ${esc(String(e.line).slice(0, 40))}</li>`).join('') + (errors.length > 8 ? `<li>…共 ${errors.length} 行</li>` : '') + '</ul>');
+  }
+  if (items.length) {
+    const sample = items.slice(0, 8).map(it => `<li>${esc(it.text)}${it.meaning ? ` · ${esc(it.meaning)}` : ''} <i>(${typeLabel(it.type)})</i></li>`).join('');
+    lines.push(`预览：<ul>${sample}</ul>${items.length > 8 ? `…共 ${items.length} 条` : ''}`);
+  }
+  $('#importPreview').innerHTML = lines.join('<br>');
+  $('#btnImportConfirm').disabled = !items.length;
+}
+const typeLabel = t => ({ word: '单词', phrase: '短语', sentence: '句子' }[t] || t);
+
 // ---------- Tab 切换 ----------
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
-  $('#tabBank').classList.toggle('hidden', t.dataset.tab !== 'bank');
-  $('#tabCustom').classList.toggle('hidden', t.dataset.tab !== 'custom');
+  ['bank', 'custom', 'import'].forEach(name => {
+    $(`#tab${name[0].toUpperCase()}${name.slice(1)}`).classList.toggle('hidden', t.dataset.tab !== name);
+  });
 }));
+
+// ---------- 中栏：版式 ----------
+$('#selLayout').addEventListener('change', e => { state.layout = e.target.value; syncLayoutControls(); updatePlayUi(); });
+$('#selGridRows').addEventListener('change', e => { state.gridRows = Number(e.target.value); });
+$('#selGridCols').addEventListener('change', e => { state.gridCols = Number(e.target.value); });
+
+function currentEntryType() {
+  const cur = frameInfo.currentIndex >= 0 ? state.entries[frameInfo.currentIndex] : state.entries[0];
+  return cur ? cur.type : 'word';
+}
+function syncLayoutControls() {
+  const isGrid = effectiveLayout(state.layout, currentEntryType()) !== 'single';
+  $('#gridRowField').style.display = isGrid ? '' : 'none';
+  $('#gridColField').style.display = isGrid ? '' : 'none';
+  const modeLabel = state.layout === 'auto'
+    ? `自动 → ${LAYOUT_LABELS[effectiveLayout('auto', currentEntryType())]}`
+    : LAYOUT_LABELS[state.layout];
+  $('#layoutInfo').textContent = `${modeLabel} · 不换行不分页 · 过长自动缩字号（下限 32px）`;
+}
 
 // ---------- 中栏：主题选择（含小色块缩略图） ----------
 const themeRow = $('#themeRow');
@@ -332,7 +512,10 @@ syncControls();
 const cv = $('#cv');
 const ctx = cv.getContext('2d');
 let player = null;
-let frameInfo = { currentIndex: -1, currentCell: -1, currentSyllableIndex: null };
+let frameInfo = {
+  currentIndex: -1, currentCell: -1, currentSyllableIndex: null,
+  currentRole: null, entryCells: [], absoluteBeat: 0,
+};
 
 function currentState(extra = {}) {
   return {
@@ -340,7 +523,11 @@ function currentState(extra = {}) {
     themeParams: state.themeParams,
     title: state.title,
     subtitle: state.subtitle,
-    words: state.words,
+    words: state.entries,
+    layout: state.layout,
+    gridRows: state.gridRows,
+    gridCols: state.gridCols,
+    entryCells: frameInfo.entryCells,
     ...frameInfo,
     bgImage: state.bgImage,
     bgmName: getTrack(state.bgmId).name,
@@ -349,13 +536,29 @@ function currentState(extra = {}) {
   };
 }
 
+function statusText() {
+  const n = state.entries.length;
+  const mode = state.followEnabled ? '领读+跟读' : '仅领读';
+  if (!player || !player.playing) {
+    return `待机 · 0.0s · ${n} 条 · ${mode} · 拍 0 · ${n ? (state.entries[0].text || '—') : '—'}`;
+  }
+  const tl = player.timeline;
+  const beatSec = tl ? tl.beatSec : 60 / state.bpm;
+  const beat = frameInfo.absoluteBeat || 0;
+  const secs = (beat * beatSec).toFixed(1);
+  const cur = frameInfo.currentIndex >= 0 ? state.entries[frameInfo.currentIndex] : null;
+  const paused = player.paused;
+  return `${paused ? '已暂停' : '播放中'} · ${secs}s · ${n} 条 · ${mode} · 拍 ${beat + 1} · ${cur ? (cur.text || '—') : '—'}`;
+}
+
 function updatePlayUi() {
   const playing = !!player && player.playing;
   const paused = playing && player.paused;
-  $('#btnPlay').textContent = playing ? '⏸ 暂停' : '▶ 播放';
+  $('#btnPlay').textContent = playing ? (paused ? '▶ 继续' : '⏸ 暂停') : '▶ 播放';
   $('#btnPause').disabled = !playing;
   $('#btnPause').textContent = paused ? '▶ 继续' : '⏸ 暂停';
-  $('#playHint').textContent = `${state.words.length} 词 · ${!playing ? '点击播放' : (paused ? '已暂停' : '播放中')}`;
+  $('#playHint').textContent = statusText();
+  syncLayoutControls();
 }
 
 function renderLoop() {
@@ -363,19 +566,35 @@ function renderLoop() {
   renderFrame(ctx, currentState(ph));
   requestAnimationFrame(renderLoop);
 }
-requestAnimationFrame(renderLoop);
+
+// Andika 字体就绪后再开始绘制（1.5s 兜底，字体缺失也不黑屏）
+let loopStarted = false;
+function startRenderLoop() {
+  if (loopStarted) return;
+  loopStarted = true;
+  requestAnimationFrame(renderLoop);
+}
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(startRenderLoop);
+  setTimeout(startRenderLoop, 1500);
+} else {
+  startRenderLoop();
+}
 
 function stopPlayer() {
   if (player) { player.stop(); player = null; }
-  frameInfo = { currentIndex: -1, currentCell: -1, currentSyllableIndex: null };
+  frameInfo = {
+    currentIndex: -1, currentCell: -1, currentSyllableIndex: null,
+    currentRole: null, entryCells: [], absoluteBeat: 0,
+  };
   updatePlayUi();
 }
 
 function startPlayer() {
-  if (!state.words.length) { alert('请先在左侧添加单词'); return; }
+  if (!state.entries.length) { alert('请先在左侧添加条目'); return; }
   stopPlayer();
   player = new Player({
-    words: state.words,
+    words: state.entries,
     bpm: state.bpm,
     loopCount: state.loopCount,
     leadEnabled: state.leadEnabled,
@@ -390,7 +609,11 @@ function startPlayer() {
         currentIndex: f.currentIndex,
         currentCell: f.currentCell,
         currentSyllableIndex: f.currentSyllableIndex,
+        currentRole: f.role,
+        entryCells: f.entryCells || [],
+        absoluteBeat: f.absoluteBeat || 0,
       };
+      updatePlayUi();
     },
     onEnd() { stopPlayer(); },
   });
@@ -425,7 +648,7 @@ $('#inCredit').addEventListener('input', e => { state.credit = e.target.value; }
 $('#selSpeed').addEventListener('change', e => { state.bpm = Number(e.target.value); updateBpmInfo(); });
 $('#selLoop').addEventListener('change', e => { state.loopCount = Number(e.target.value); updateBpmInfo(); });
 $('#ckLead').addEventListener('change', e => { state.leadEnabled = e.target.checked; });
-$('#ckFollow').addEventListener('change', e => { state.followEnabled = e.target.checked; });
+$('#ckFollow').addEventListener('change', e => { state.followEnabled = e.target.checked; renderWordList(); updateBpmInfo(); updatePlayUi(); });
 $('#selBgm').addEventListener('change', e => {
   state.bgmId = e.target.value;
   if (player) player.setBgmTrack(state.bgmId);
@@ -453,7 +676,7 @@ $('#btnBgClear').addEventListener('click', () => {
 });
 
 function updateBpmInfo() {
-  const tl = scheduleBeats(state.words, { bpm: state.bpm, loopCount: state.loopCount });
+  const tl = scheduleBeats(state.entries, { bpm: state.bpm, loopCount: state.loopCount, followEnabled: state.followEnabled });
   $('#bpmInfo').textContent = `${state.bpm} BPM · 每拍 ${tl.beatSec.toFixed(2)}s · 总 ${tl.totalBeats} 拍`;
 }
 updateBpmInfo();
@@ -486,9 +709,9 @@ $('#selFollowVoice').addEventListener('change', e => { state.followVoice = e.tar
 
 // ---------- 导出 ----------
 $('#btnExport').addEventListener('click', () => {
-  if (!state.words.length) { alert('请先添加单词再导出'); return; }
+  if (!state.entries.length) { alert('请先添加条目再导出'); return; }
   const html = buildStandaloneHtml({
-    words: state.words,
+    words: state.entries,
     title: state.title,
     subtitle: state.subtitle,
     themeId: state.themeId,
@@ -501,6 +724,9 @@ $('#btnExport').addEventListener('click', () => {
     loopCount: state.loopCount,
     leadEnabled: state.leadEnabled,
     followEnabled: state.followEnabled,
+    layout: state.layout,
+    gridRows: state.gridRows,
+    gridCols: state.gridCols,
     credit: state.credit,
     bgImageDataUrl: state.bgImageDataUrl,
   });
@@ -515,4 +741,5 @@ $('#btnMp4').addEventListener('click', e => e.preventDefault());
 
 // ---------- 初始化 ----------
 loadBank();
+renderWordList();
 updatePlayUi();

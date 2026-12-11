@@ -17,9 +17,10 @@ function ignoreRejection(p) {
 
 /**
  * @param {object} opts
- *   words, bpm, loopCount, leadEnabled, followEnabled,
+ *   words(条目数组，兼容 text/word 字段), bpm, loopCount, leadEnabled, followEnabled,
  *   bgmId, bgmVolume, leadVoice, followVoice,
- *   onFrame({currentIndex, currentCell, currentSyllableIndex, ...}), onEnd()
+ *   onFrame({currentIndex, currentCell, currentSyllableIndex, currentRole,
+ *            entryCells, leadBeats, text, word, ...}), onEnd()
  */
 export class Player {
   constructor(opts) {
@@ -54,6 +55,7 @@ export class Player {
     this.timeline = scheduleBeats(this.opts.words, {
       bpm: this.opts.bpm,
       loopCount: this.opts.loopCount,
+      followEnabled: this.opts.followEnabled !== false,
     });
     return this.timeline;
   }
@@ -76,7 +78,8 @@ export class Player {
     if (ctx) {
       const startTime = ctx.currentTime + AUDIO_LEAD_MS / 1000;
       this._audioNodes = [];
-      tl.timeline.forEach(ev => {
+      // 逐拍节拍音：每一拍都出声，音高区分领读/跟读
+      tl.beatTimeline.forEach(ev => {
         // 声部开关各自独立：关闭的声部不调度任何声音（节拍音 + 朗读）
         const voiceOn = ev.role === 'male' ? this.opts.leadEnabled !== false : this.opts.followEnabled !== false;
         const t = startTime + ev.absoluteBeat * tl.beatSec;
@@ -94,16 +97,17 @@ export class Player {
           this._audioNodes.push(osc);
         }
       });
+      // 朗读队列：每条目领读一次 + 跟读一次（跟读关闭时不排）
       tl.entries.forEach(entry => {
-        const first = entry.syllableBeats && entry.syllableBeats[0];
-        const role = first ? first.role : 'male';
-        const voiceOn = role === 'male' ? this.opts.leadEnabled !== false : this.opts.followEnabled !== false;
-        if (!voiceOn) return;
-        this._voiceQueue.push({
-          word: entry.word,
-          role,
-          atMs: entry.startBeat * beatMs + AUDIO_LEAD_MS,
-          done: false,
+        (entry.speakEvents || []).forEach(se => {
+          const voiceOn = se.role === 'male' ? this.opts.leadEnabled !== false : this.opts.followEnabled !== false;
+          if (!voiceOn) return;
+          this._voiceQueue.push({
+            text: se.text,
+            role: se.role,
+            atMs: se.absoluteBeat * beatMs + AUDIO_LEAD_MS,
+            done: false,
+          });
         });
       });
       this._voiceQueue.forEach(item => this._scheduleVoice(item));
@@ -136,13 +140,18 @@ export class Player {
     }
     const ev = (tl.beatTimeline && tl.beatTimeline[cur]) || tl.timeline[cur];
     if (ev) {
+      const entry = tl.entries[ev.entryIndex] || {};
       this.opts.onFrame && this.opts.onFrame({
         currentIndex: ev.entryIndex,
         currentCell: ev.cell,
         currentSyllableIndex: ev.syllableIndex,
-        role: ev.role,
+        currentRole: ev.role,
+        entryCells: entry.cells || [],
+        leadBeats: entry.leadBeats || 0,
         absoluteBeat: ev.absoluteBeat,
+        role: ev.role,
         word: ev.word,
+        text: ev.text,
         isSyllable: ev.isSyllable !== false,
       });
     }
@@ -157,7 +166,7 @@ export class Player {
       this._voiceTimers.delete(id);
       if (!this.playing || this.paused) return;
       item.done = true;
-      this.speak(item.word, item.role);
+      this.speak(item.text, item.role);
     }, delay);
     this._voiceTimers.add(id);
   }
@@ -188,13 +197,13 @@ export class Player {
     if (this.bgm) this.bgm.setTrack(trackId);
   }
 
-  speak(word, role) {
+  speak(text, role) {
     const { leadEnabled, followEnabled } = this.opts;
     if (role === 'male' && leadEnabled === false) return;
     if (role === 'female' && followEnabled === false) return;
     if (leadEnabled === false && followEnabled === false) return;
     if (!('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance(word);
+    const u = new SpeechSynthesisUtterance(text);
     u.rate = this.opts.bpm >= 140 ? 1.1 : 0.9;
     const stored = role === 'male' ? this.opts.leadVoice : this.opts.followVoice;
     const picked = resolveVoice(speechSynthesis.getVoices(), stored, role);
