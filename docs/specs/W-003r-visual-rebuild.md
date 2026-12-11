@@ -15,11 +15,14 @@
 
 把播放画面从"纯 canvas 程序化舞台"改为**预渲染舞台背景图 + 前景 canvas 卡片**，使构图、字号、卡面亮度、材质感达到 `W-003-reference-teardown.md` 的量值；补齐工作台视觉参数。功能链路（导入、节奏、三版式、导出）保持不变。
 
-## 素材策略（需 owner 在批准时确认路线）
+## 素材策略（owner 已选：搜集 CC0）
 
-- **推荐 A1a：自渲染背景**。用 Three.js 写一个离线舞台场景（工具放 `tools/stage-render/`），通过 Playwright Chromium 在 1920×1080 下渲染截图，产出 3 张背景板 PNG/WebP，放入 `src/assets/stage/`。原创、许可干净、风格可控，便于后续换主题。
-- 备选 A1b：搜集 CC0/可商用素材拼装。必须能商用、必须登记来源与许可证；风格难以统一，且不得使用 wordbeat.cn 任何素材。
-- 无论哪条：交付 `docs/reviews/W-003-assets-manifest.md`，逐文件写明来源、许可证、生成方式。禁止下载/截取原站图片，禁止把原站画面当作背景。
+- **主路线 A1b：CC0 套件 + 自渲染**。用 Grab3D「Cozy Studio & Stage Kit」（21 个模型，GLB，共约 30MB，CC0 1.0，无需署名）里的 Theater Stage、Stage Curtain、Cinema Seats、Spotlight、Stage Light、Stage Truss、Red Carpet 等，在 Three.js 场景里重新打光、调色（蓝紫座椅、冷色幕布、深色背景），按 1920×1080 渲染 3 张背景板到 `src/assets/stage/`。
+  - 套件地址：https://grab3d.com/kits/cozy-studio-stage/ （逐项页面均标 CC0；下载前登记来源 URL 与抓取日期）
+  - 原始 GLB 不入库（体积大）；只提交渲染后的背景板与素材清单，清单里保留来源与许可证说明。
+  - 若套件风格/精度不达标：允许改用 Poly Haven（CC0）补光贴图，或退回 A1a（自建低模场景）。
+- 备选：现成 2D 背景图（CC0/可商用）。需逐张核实许可证，风格偏平，优先级低于 A1b。
+- 无论哪条：交付 `docs/reviews/W-003-assets-manifest.md`，逐文件写明来源 URL、许可证、抓取日期、生成方式。禁止下载/截取 wordbeat.cn 任何素材，禁止把原站画面当作背景。
 
 ## 视觉量值（验收目标，1920×1080）
 
@@ -43,10 +46,11 @@
 ## 要做什么
 
 ### M1 背景素材线
-1. `tools/stage-render/`：Three.js 场景 + `render.mjs`（Playwright 截图），可重复生成。
-2. 三套主题背景板（1920×1080）：明亮舞台、霓虹夜、星空/水墨单色；文件 ≤400KB/张。
-3. 背景分层：底板 + 光效/纸屑层（可同图烘焙，但需支持"背景特效浓度"调透明度）。
-4. 素材清单与许可证说明。
+1. 下载 Grab3D Cozy Studio & Stage Kit（CC0）到项目外临时目录（`$TEMP`），只把需要的 GLB 复制进 `tools/stage-render/models/`（该目录加入 `.gitignore`）。
+2. `tools/stage-render/`：Three.js 场景 + `render.mjs`（Playwright 截图），可重复生成；场景含舞台、幕布、座椅排、灯位、地面反光、景深/暗角。
+3. 三套主题背景板（1920×1080）：明亮舞台（蓝紫座椅/冷白幕布）、霓虹夜（深蓝/品红光）、星空单色；文件 ≤400KB/张（WebP 可）。
+4. 背景分层：底板 + 光效/纸屑层（可同图烘焙，但需支持"背景特效浓度"调透明度）。
+5. `docs/reviews/W-003-assets-manifest.md`：套件来源 URL、CC0 说明、逐模型清单、抓取日期、渲染参数。
 
 ### M2 前景卡片与排版
 1. 卡片改为不透明近白；波浪边、可调线型/线宽；每卡固定强调色，当前卡描边+光晕强化，**取消整卡压暗**。
