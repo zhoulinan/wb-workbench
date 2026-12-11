@@ -3,6 +3,7 @@
 import {
   LAYOUTS, recommendLayout, effectiveLayout, gridRowsCols,
   computeGridRects, pickFontSize, isOverlongSentence, EN_FONT,
+  resolveDisplayEntry, computeLitCells, countdownNumber, PAPER,
 } from '../src/render/layout.js';
 import { buildFontFaceCss, ANDIKA_FAMILY } from '../src/fonts.js';
 
@@ -83,6 +84,37 @@ console.log('[font fit]');
 console.log('[overlong]');
 eq(isOverlongSentence('I like apples.'), false, '短句不算超长');
 eq(isOverlongSentence('word '.repeat(20)), true, '超过 60 字符算超长');
+
+// ---------- 待机态显示 / 点亮集合 / 倒计时（P1.5） ----------
+console.log('[idle preview + lit cells]');
+{
+  const words = [{ text: 'apple', type: 'word' }, { text: 'good morning', type: 'phrase' }];
+  // 待机：取第一条内容，不空框
+  eq(resolveDisplayEntry(words, -1).isIdle, true, '待机态标记');
+  eq(resolveDisplayEntry(words, -1).item, words[0], '待机显示第一条');
+  eq(resolveDisplayEntry(words, -1).index, 0, '待机索引 0');
+  // 播放：取当前条目
+  eq(resolveDisplayEntry(words, 1).item, words[1], '播放显示当前条目');
+  eq(resolveDisplayEntry(words, 1).isIdle, false, '播放非待机');
+  eq(resolveDisplayEntry([], -1).item, null, '空列表待机无条目');
+
+  // 点亮集合：当前单元及之前全部点亮（补白停最后单元）
+  eq([...computeLitCells([2, 3, 0, 1], 0)].join(','), '2', '第 1 单元点亮格位 2');
+  eq([...computeLitCells([2, 3, 0, 1], 2)].sort().join(','), '0,2,3', '第 3 单元点亮 3 格');
+  eq([...computeLitCells([2, 3, 0, 1], 99)].sort().join(','), '0,1,2,3', '补白停最后单元（不越界）');
+  eq([...computeLitCells([], 3)].length, 0, '空格位表不点亮');
+
+  // 3-2-1 倒计时
+  eq(countdownNumber(1), 3, '倒计时第 1 拍 → 3');
+  eq(countdownNumber(2), 2, '倒计时第 2 拍 → 2');
+  eq(countdownNumber(3), 1, '倒计时第 3 拍 → 1');
+  eq(countdownNumber(9), 1, '越界拍回落 1');
+
+  // 纸卡配色：浅卡深字（投影可读性硬门槛）
+  ok(PAPER.ink.startsWith('#'), '纸卡文字为深色');
+  ok(PAPER.male.fillTop.startsWith('#fff') || PAPER.male.fillTop.startsWith('#ffe'), '领读纸卡为暖白纸面');
+  ok(PAPER.female.fillTop.startsWith('#f4') || PAPER.female.fillTop.startsWith('#f'), '跟读纸卡为浅色纸面');
+}
 
 // ---------- Andika 字体 CSS ----------
 console.log('[font face]');

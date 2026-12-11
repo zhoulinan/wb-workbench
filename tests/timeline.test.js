@@ -116,7 +116,7 @@ console.log('[loop coverage]');
   eq(walked.filter((v, i) => i === 0 || v !== walked[i - 1]).length, 36, '词切换次数 = 条目数');
 }
 
-console.log('[empty + single + follow off]');
+console.log('[empty + single + structure]');
 {
   const empty = scheduleBeats([], { bpm: 120 });
   eq(empty.totalBeats, 0, '空词表总拍数 0');
@@ -124,17 +124,16 @@ console.log('[empty + single + follow off]');
   const one = scheduleBeats([{ word: 'cat', syllables: 1 }], { bpm: 90 });
   eq(one.beatTimeline.length, 4, '单音节词 4 拍即有 4 个逐拍事件');
   eq(one.beatTimeline[3].syllableIndex, 0, '单音节词跟读补白拍保持音节 0');
-  // 跟读关闭：拍数减半，beatTimeline 仍然逐拍连续
-  const off = scheduleBeats(SAMPLE, { bpm: 120, followEnabled: false });
-  eq(off.totalBeats, 32, '跟读关闭：12 词样本总拍数 = 32（4→2 / 8→4）');
-  eq(off.beatTimeline.length, 32, 'beatTimeline 长度 = 总拍数');
-  ok(off.beatTimeline.every(e => e.role === 'male'), '跟读关闭：全部拍为领读');
+  // P1.5：拍数结构固定，跟读开关由播放器控制声音
+  const full = scheduleBeats(SAMPLE, { bpm: 120 });
+  eq(full.totalBeats, 64, '12 词样本总拍数 = 64（结构固定，与开关无关）');
+  eq(full.beatTimeline.length, 64, 'beatTimeline 长度 = 总拍数');
   let cont = 0;
-  for (let b = 0; b < off.totalBeats; b++) {
-    const ev = off.beatTimeline[b];
+  for (let b = 0; b < full.totalBeats; b++) {
+    const ev = full.beatTimeline[b];
     if (!ev || ev.absoluteBeat !== b) cont++;
   }
-  eq(cont, 0, '跟读关闭：逐拍连续无空洞');
+  eq(cont, 0, '逐拍连续无空洞');
 }
 
 console.log(`\ntimeline.test: ${passed} passed, ${failed} failed`);

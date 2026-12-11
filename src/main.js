@@ -1,6 +1,9 @@
-// 工作台主界面：三栏布局 + 条目管理（word/phrase/sentence）+ 三种版式 + 导入文件 + BGM + TTS。
+// 工作台主界面：①单词录入 ②课件预览 ③主体模板 ④参数与操作。
+// P1.5：两行式条目行、跟读开关只控声音（拍数不变）、全屏实时设置、待机预览。
+// P2 视觉层：模板缩略图（渲染预览）、状态栏样式与 A 方向外壳一致。
 import {
-  scheduleBeats, entryBeatPlan, detectType, effectiveEntrySyllables, BPM_OPTIONS, SPEED_LABELS, IMPORT_MAX_ENTRIES,
+  scheduleBeats, entryBeatPlan, detectType, effectiveEntrySyllables,
+  BPM_OPTIONS, SPEED_LABELS, IMPORT_MAX_ENTRIES, COUNTDOWN_BEATS,
 } from './beat/engine.js';
 import { THEMES, getTheme } from './themes.js';
 import { defaultThemeParams, normalizeThemeParams, defaultBgmForTheme, defaultBgmVolumeForTheme } from './theme-params.js';
@@ -34,12 +37,14 @@ const state = {
   loopCount: 1,
   leadEnabled: true,
   followEnabled: true,
+  muted: false,
   layout: 'auto',     // auto | quad | double | single
   gridRows: 2,        // double 版式行数（默认 2×1）
   gridCols: 1,        // double 版式列数
   credit: '技术支持 · WB-Workbench',
   bgImage: null,
   bgImageDataUrl: null,
+  endPage: null,      // {at, count}
 };
 
 // Andika 字体：本地资源加载（构建时内联为 data URI，无外部请求）
@@ -66,8 +71,9 @@ app.innerHTML = `
     </div>
   </header>
   <main class="wb-main">
-    <!-- 左栏：条目录入 -->
+    <!-- ① 单词录入 -->
     <section class="col col-left">
+      <div class="col-head"><span class="col-num">①</span> 单词录入</div>
       <div class="tabs">
         <button class="tab active" data-tab="bank">按词库</button>
         <button class="tab" data-tab="custom">自定义</button>
@@ -102,10 +108,66 @@ app.innerHTML = `
       <ol id="wordList" class="word-list"></ol>
     </section>
 
-    <!-- 中栏：预览 -->
+    <!-- ② 课件预览 + ③ 主体模板 -->
     <section class="col col-center">
+      <div class="col-head"><span class="col-num">②</span> 课件预览 <span id="previewThemeName" class="muted small"></span></div>
       <div class="canvas-wrap" id="canvasWrap">
         <canvas id="cv" width="1920" height="1080"></canvas>
+        <div id="fsSettings">
+          <button id="btnFsGear" class="fs-gear" title="实时设置">⚙</button>
+          <div id="fsPanel" class="fs-panel hidden">
+            <label class="fs-row">音乐强度 <b id="fsBgmVal">50</b>%
+              <input id="fsBgm" class="rng" type="range" min="0" max="100" step="5" value="50">
+            </label>
+            <label class="fs-row">播放速度
+              <select id="fsSpeed" class="sel">
+                ${BPM_OPTIONS.map(b => `<option value="${b}" ${b === 120 ? 'selected' : ''}>${SPEED_LABELS[b]}（${b} BPM）</option>`).join('')}
+              </select>
+            </label>
+            <label class="fs-row check"><input id="fsLead" type="checkbox" checked> 领读</label>
+            <label class="fs-row check"><input id="fsFollow" type="checkbox" checked> 跟读</label>
+            <label class="fs-row check"><input id="fsMute" type="checkbox"> 静音</label>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <button id="btnPlay" class="btn primary">▶ 播放</button>
+        <button id="btnPause" class="btn" disabled>⏸ 暂停</button>
+        <button id="btnStop" class="btn">⏹ 停止</button>
+        <button id="btnFull" class="btn">⛶ 全屏</button>
+        <span id="bpmInfo" class="muted small"></span>
+      </div>
+      <div id="playHint" class="play-hint muted small">0 条 · 点击播放</div>
+      <div class="tpl-block">
+        <div class="col-head"><span class="col-num">③</span> 主体模板</div>
+        <div class="theme-row" id="themeRow"></div>
+        <details class="adv-panel" id="advPanel">
+          <summary>高级参数微调 ▾</summary>
+          <div class="adv-grid">
+            <label class="field">边框形状
+              <select id="selBorderShape" class="sel">
+                <option value="rounded">圆角</option><option value="capsule">胶囊</option><option value="wave">波浪</option>
+              </select>
+            </label>
+            <label class="field">线条样式
+              <select id="selLineStyle" class="sel">
+                <option value="solid">实线</option><option value="dashed">虚线</option><option value="dotted">点线</option>
+              </select>
+            </label>
+            <label class="field">线条粗细 <b id="valLineWidth">6</b>px
+              <input id="rngLineWidth" class="rng" type="range" min="3" max="20" step="1" value="6">
+            </label>
+            <label class="field">背景类型
+              <select id="selBackground" class="sel">
+                <option value="stars">星空</option><option value="grid">网格</option><option value="gradient">渐变</option>
+              </select>
+            </label>
+            <label class="field">特效浓度 <b id="valEffects">55</b>%
+              <input id="rngEffects" class="rng" type="range" min="0" max="100" step="5" value="55">
+            </label>
+            <button id="btnResetTheme" class="btn small">恢复该模板默认</button>
+          </div>
+        </details>
       </div>
       <div class="layout-row" id="layoutRow">
         <label class="field inline">版式
@@ -128,46 +190,11 @@ app.innerHTML = `
         </label>
         <span id="layoutInfo" class="muted small"></span>
       </div>
-      <div class="theme-row" id="themeRow"></div>
-      <details class="adv-panel" id="advPanel">
-        <summary>高级参数微调 ▾</summary>
-        <div class="adv-grid">
-          <label class="field">边框形状
-            <select id="selBorderShape" class="sel">
-              <option value="rounded">圆角</option><option value="capsule">胶囊</option><option value="wave">波浪</option>
-            </select>
-          </label>
-          <label class="field">线条样式
-            <select id="selLineStyle" class="sel">
-              <option value="solid">实线</option><option value="dashed">虚线</option><option value="dotted">点线</option>
-            </select>
-          </label>
-          <label class="field">线条粗细 <b id="valLineWidth">6</b>px
-            <input id="rngLineWidth" class="rng" type="range" min="3" max="20" step="1" value="6">
-          </label>
-          <label class="field">背景类型
-            <select id="selBackground" class="sel">
-              <option value="stars">星空</option><option value="grid">网格</option><option value="gradient">渐变</option>
-            </select>
-          </label>
-          <label class="field">特效浓度 <b id="valEffects">55</b>%
-            <input id="rngEffects" class="rng" type="range" min="0" max="100" step="5" value="55">
-          </label>
-          <button id="btnResetTheme" class="btn small">恢复该模板默认</button>
-        </div>
-      </details>
-      <div class="controls">
-        <button id="btnPlay" class="btn primary">▶ 播放</button>
-        <button id="btnPause" class="btn" disabled>⏸ 暂停</button>
-        <button id="btnStop" class="btn">⏹ 停止</button>
-        <button id="btnFull" class="btn">⛶ 全屏</button>
-        <span id="bpmInfo" class="muted small"></span>
-      </div>
-      <div id="playHint" class="play-hint muted small">0 条 · 点击播放</div>
     </section>
 
-    <!-- 右栏：参数 -->
+    <!-- ④ 参数与操作 -->
     <section class="col col-right">
+      <div class="col-head"><span class="col-num">④</span> 参数与操作</div>
       <label class="field">课件标题（≤24 字）
         <input id="inTitle" class="in" maxlength="24" value="${state.title}">
       </label>
@@ -335,27 +362,30 @@ function moveEntry(i, dir) {
 function removeEntry(i) { state.entries.splice(i, 1); renderWordList(); updateBpmInfo(); }
 $('#btnClear').addEventListener('click', () => { state.entries = []; renderWordList(); updateBpmInfo(); });
 
+/** 两行式条目行：第一行文本占满宽度，第二行类型/拍数/操作。 */
 function renderWordList() {
   const ol = $('#wordList');
   $('#wordCount').textContent = state.entries.length;
   ol.innerHTML = state.entries.map((e, i) => {
-    const plan = entryBeatPlan(e, state.followEnabled);
+    const plan = entryBeatPlan(e);
     return `<li data-i="${i}">
       <span class="w-idx">${i + 1}</span>
-      <span class="w-edit">
-        <input class="in w-text" value="${esc(e.text)}" title="原文">
-        <input class="in w-meaning" value="${esc(e.meaning || '')}" title="释义" placeholder="释义">
-      </span>
-      <select class="sel w-type">
-        <option value="word" ${e.type === 'word' ? 'selected' : ''}>单词</option>
-        <option value="phrase" ${e.type === 'phrase' ? 'selected' : ''}>短语</option>
-        <option value="sentence" ${e.type === 'sentence' ? 'selected' : ''}>句子</option>
-      </select>
-      <span class="w-meta">${e.syllables}音节 · ${plan.bars}小节·${plan.beats}拍</span>
-      <span class="w-ops">
-        <button class="btn tiny" data-up="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
-        <button class="btn tiny" data-down="${i}" ${i === state.entries.length - 1 ? 'disabled' : ''}>↓</button>
-        <button class="btn tiny danger" data-rm="${i}">✕</button>
+      <span class="w-main">
+        <input class="in w-text" value="${esc(e.text)}" title="原文" placeholder="英文（单词 / 短语 / 句子）">
+        <span class="w-row2">
+          <select class="sel w-type" title="类型">
+            <option value="word" ${e.type === 'word' ? 'selected' : ''}>单词</option>
+            <option value="phrase" ${e.type === 'phrase' ? 'selected' : ''}>短语</option>
+            <option value="sentence" ${e.type === 'sentence' ? 'selected' : ''}>句子</option>
+          </select>
+          <input class="in w-meaning" value="${esc(e.meaning || '')}" title="释义" placeholder="释义">
+          <span class="w-meta">${e.syllables}音节 · ${plan.bars}小节·${plan.beats}拍</span>
+          <span class="w-ops">
+            <button class="btn tiny" data-up="${i}" ${i === 0 ? 'disabled' : ''}>↑</button>
+            <button class="btn tiny" data-down="${i}" ${i === state.entries.length - 1 ? 'disabled' : ''}>↓</button>
+            <button class="btn tiny danger" data-rm="${i}">✕</button>
+          </span>
+        </span>
       </span>
     </li>`;
   }).join('');
@@ -427,8 +457,8 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   });
 }));
 
-// ---------- 中栏：版式 ----------
-$('#selLayout').addEventListener('change', e => { state.layout = e.target.value; syncLayoutControls(); updatePlayUi(); });
+// ---------- 版式 ----------
+$('#selLayout').addEventListener('change', e => { state.layout = e.target.value; syncLayoutControls(); });
 $('#selGridRows').addEventListener('change', e => { state.gridRows = Number(e.target.value); });
 $('#selGridCols').addEventListener('change', e => { state.gridCols = Number(e.target.value); });
 
@@ -437,26 +467,51 @@ function currentEntryType() {
   return cur ? cur.type : 'word';
 }
 function syncLayoutControls() {
-  const isGrid = effectiveLayout(state.layout, currentEntryType()) !== 'single';
+  const eff = effectiveLayout(state.layout, currentEntryType());
+  const isGrid = eff !== 'single';
   $('#gridRowField').style.display = isGrid ? '' : 'none';
   $('#gridColField').style.display = isGrid ? '' : 'none';
-  const modeLabel = state.layout === 'auto'
-    ? `自动 → ${LAYOUT_LABELS[effectiveLayout('auto', currentEntryType())]}`
-    : LAYOUT_LABELS[state.layout];
+  const modeLabel = state.layout === 'auto' ? `自动 → ${LAYOUT_LABELS[eff]}` : LAYOUT_LABELS[state.layout];
   $('#layoutInfo').textContent = `${modeLabel} · 不换行不分页 · 过长自动缩字号（下限 32px）`;
 }
 
-// ---------- 中栏：主题选择（含小色块缩略图） ----------
+// ---------- ③ 主体模板：缩略图（渲染预览） ----------
 const themeRow = $('#themeRow');
-THEMES.forEach(t => {
-  const b = document.createElement('button');
-  b.className = 'theme-btn' + (t.id === state.themeId ? ' active' : '');
-  b.dataset.theme = t.id;
-  b.title = `${t.name} · ${t.bgmLabel}`;
-  b.innerHTML = `<span class="sw" style="background:linear-gradient(135deg,${t.cells.male[0]} 0 50%,${t.cells.female[0]} 50% 100%)"></span>${t.name}`;
-  b.addEventListener('click', () => setTheme(t.id));
-  themeRow.appendChild(b);
-});
+const THEME_THUMB = { w: 168, h: 94 };
+function buildThemeButtons() {
+  themeRow.innerHTML = '';
+  THEMES.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'theme-btn' + (t.id === state.themeId ? ' active' : '');
+    b.dataset.theme = t.id;
+    b.title = `${t.name} · ${t.bgmLabel}`;
+    const cv = document.createElement('canvas');
+    cv.width = THEME_THUMB.w * 2;   // 2x 密度避免模糊
+    cv.height = THEME_THUMB.h * 2;
+    cv.style.width = THEME_THUMB.w + 'px';
+    cv.style.height = THEME_THUMB.h + 'px';
+    const cctx = cv.getContext('2d');
+    cctx.scale((THEME_THUMB.w * 2) / 1920, (THEME_THUMB.h * 2) / 1080);
+    renderFrame(cctx, {
+      themeId: t.id,
+      themeParams: defaultThemeParams(t.id),
+      title: '', subtitle: '',
+      words: [{ text: 'apple', meaning: '苹果' }],
+      currentIndex: -1, previewIndex: 0, entryCells: [],
+      layout: 'quad', gridRows: 2, gridCols: 1,
+      phase: null, currentRole: null,
+      bgmName: '', credit: '',
+      progress: { i: 0, total: 0 },
+      time: 800, beatPhase: 0,
+    });
+    const name = document.createElement('span');
+    name.textContent = t.name;
+    b.appendChild(cv);
+    b.appendChild(name);
+    b.addEventListener('click', () => setTheme(t.id));
+    themeRow.appendChild(b);
+  });
+}
 
 function setTheme(id) {
   state.themeId = id;
@@ -464,6 +519,7 @@ function setTheme(id) {
   state.bgmId = defaultBgmForTheme(id);
   state.bgmVolume = defaultBgmVolumeForTheme(id);
   themeRow.querySelectorAll('.theme-btn').forEach(x => x.classList.toggle('active', x.dataset.theme === id));
+  $('#previewThemeName').textContent = getTheme(id).name;
   syncControls();
   if (player) {
     player.setBgmTrack(state.bgmId);
@@ -498,7 +554,6 @@ $('#rngEffects').addEventListener('input', e => onParamChange('effects', Number(
 $('#btnResetTheme').addEventListener('click', () => {
   state.themeParams = defaultThemeParams(state.themeId);
   state.bgmId = defaultBgmForTheme(state.themeId);
-  // 恢复该模板默认必须同时回滚 BGM 强度，并由 syncControls 同步滑杆与数值标签
   state.bgmVolume = defaultBgmVolumeForTheme(state.themeId);
   syncControls();
   if (player) {
@@ -508,14 +563,16 @@ $('#btnResetTheme').addEventListener('click', () => {
 });
 syncControls();
 
-// ---------- 中栏：播放控制 ----------
+// ---------- ② 播放控制 ----------
 const cv = $('#cv');
 const ctx = cv.getContext('2d');
 let player = null;
 let frameInfo = {
   currentIndex: -1, currentCell: -1, currentSyllableIndex: null,
   currentRole: null, entryCells: [], absoluteBeat: 0,
+  phase: null, countdown: null, entryStartAt: 0,
 };
+let lastSchedule = null;
 
 function currentState(extra = {}) {
   return {
@@ -527,7 +584,12 @@ function currentState(extra = {}) {
     layout: state.layout,
     gridRows: state.gridRows,
     gridCols: state.gridCols,
-    entryCells: frameInfo.entryCells,
+    previewIndex: 0,
+    entryCells: frameInfo.entryCells.length
+      ? frameInfo.entryCells
+      : (lastSchedule && lastSchedule.entries[0] ? lastSchedule.entries[0].cells : []),
+    endPage: state.endPage,
+    progress: { i: Math.max(0, frameInfo.currentIndex), total: state.entries.length },
     ...frameInfo,
     bgImage: state.bgImage,
     bgmName: getTrack(state.bgmId).name,
@@ -538,17 +600,18 @@ function currentState(extra = {}) {
 
 function statusText() {
   const n = state.entries.length;
-  const mode = state.followEnabled ? '领读+跟读' : '仅领读';
+  const mode = !state.leadEnabled ? '静默' : state.followEnabled ? '领读+跟读' : '仅领读';
+  if (state.endPage) return `结束 · ${n} 条 · 点击播放再来一遍`;
   if (!player || !player.playing) {
     return `待机 · 0.0s · ${n} 条 · ${mode} · 拍 0 · ${n ? (state.entries[0].text || '—') : '—'}`;
   }
-  const tl = player.timeline;
-  const beatSec = tl ? tl.beatSec : 60 / state.bpm;
   const beat = frameInfo.absoluteBeat || 0;
+  const beatSec = player.timeline ? player.timeline.beatSec : 60 / state.bpm;
   const secs = (beat * beatSec).toFixed(1);
   const cur = frameInfo.currentIndex >= 0 ? state.entries[frameInfo.currentIndex] : null;
+  const tail = frameInfo.phase === 'countdown' ? `倒计时 ${frameInfo.countdown}` : (cur ? (cur.text || '—') : '—');
   const paused = player.paused;
-  return `${paused ? '已暂停' : '播放中'} · ${secs}s · ${n} 条 · ${mode} · 拍 ${beat + 1} · ${cur ? (cur.text || '—') : '—'}`;
+  return `${paused ? '已暂停' : '播放中'} · ${secs}s · ${n} 条 · ${mode} · 拍 ${beat + 1} · ${tail}`;
 }
 
 function updatePlayUi() {
@@ -562,7 +625,9 @@ function updatePlayUi() {
 }
 
 function renderLoop() {
-  const ph = player ? player.phase() : { time: performance.now(), beatPhase: 0 };
+  const ph = player && player.playing && !player.paused
+    ? player.phase()
+    : { time: performance.now(), beatPhase: 0 };
   renderFrame(ctx, currentState(ph));
   requestAnimationFrame(renderLoop);
 }
@@ -575,10 +640,11 @@ function startRenderLoop() {
   requestAnimationFrame(renderLoop);
 }
 if (document.fonts && document.fonts.ready) {
-  document.fonts.ready.then(startRenderLoop);
-  setTimeout(startRenderLoop, 1500);
+  document.fonts.ready.then(() => { startRenderLoop(); buildThemeButtons(); });
+  setTimeout(() => { startRenderLoop(); buildThemeButtons(); }, 1500);
 } else {
   startRenderLoop();
+  buildThemeButtons();
 }
 
 function stopPlayer() {
@@ -586,6 +652,7 @@ function stopPlayer() {
   frameInfo = {
     currentIndex: -1, currentCell: -1, currentSyllableIndex: null,
     currentRole: null, entryCells: [], absoluteBeat: 0,
+    phase: null, countdown: null, entryStartAt: 0,
   };
   updatePlayUi();
 }
@@ -593,6 +660,7 @@ function stopPlayer() {
 function startPlayer() {
   if (!state.entries.length) { alert('请先在左侧添加条目'); return; }
   stopPlayer();
+  state.endPage = null;
   player = new Player({
     words: state.entries,
     bpm: state.bpm,
@@ -612,10 +680,22 @@ function startPlayer() {
         currentRole: f.role,
         entryCells: f.entryCells || [],
         absoluteBeat: f.absoluteBeat || 0,
+        phase: f.phase,
+        countdown: f.countdown,
+        entryStartAt: f.entryStartAt || 0,
       };
       updatePlayUi();
     },
-    onEnd() { stopPlayer(); },
+    onEnd() {
+      // 结束页：Good! + 彩纸（停在结束页直到再次播放）
+      frameInfo = {
+        currentIndex: -1, currentCell: -1, currentSyllableIndex: null,
+        currentRole: null, entryCells: [], absoluteBeat: 0,
+        phase: null, countdown: null, entryStartAt: 0,
+      };
+      state.endPage = { at: performance.now(), count: state.entries.length };
+      updatePlayUi();
+    },
   });
   player.build();
   player.play();
@@ -623,7 +703,7 @@ function startPlayer() {
 }
 
 function togglePlay() {
-  if (!player || !player.playing) { startPlayer(); return; }
+  if (!player || !player.playing) { state.endPage = null; startPlayer(); return; }
   if (player.paused) player.resume(); else player.pause();
   updatePlayUi();
 }
@@ -633,7 +713,7 @@ $('#btnPause').addEventListener('click', () => {
   if (player.paused) player.resume(); else player.pause();
   updatePlayUi();
 });
-$('#btnStop').addEventListener('click', stopPlayer);
+$('#btnStop').addEventListener('click', () => { state.endPage = null; stopPlayer(); });
 cv.addEventListener('click', togglePlay);
 $('#btnFull').addEventListener('click', () => {
   const wrap = $('#canvasWrap');
@@ -641,14 +721,77 @@ $('#btnFull').addEventListener('click', () => {
   else wrap.requestFullscreen();
 });
 
+// ---------- 全屏实时设置 ----------
+$('#btnFsGear').addEventListener('click', () => {
+  $('#fsPanel').classList.toggle('hidden');
+});
+function syncFsControls() {
+  $('#fsBgm').value = state.bgmVolume;
+  $('#fsBgmVal').textContent = state.bgmVolume;
+  $('#fsSpeed').value = String(state.bpm);
+  $('#fsLead').checked = state.leadEnabled;
+  $('#fsFollow').checked = state.followEnabled;
+  $('#fsFollow').disabled = !state.leadEnabled;
+  $('#fsMute').checked = state.muted;
+}
+$('#fsBgm').addEventListener('input', e => {
+  state.bgmVolume = Number(e.target.value);
+  $('#valBgm').textContent = state.bgmVolume;
+  $('#rngBgm').value = state.bgmVolume;
+  $('#fsBgmVal').textContent = state.bgmVolume;
+  if (player) player.setBgmVolume(state.bgmVolume);
+});
+$('#fsSpeed').addEventListener('change', e => {
+  state.bpm = Number(e.target.value);
+  $('#selSpeed').value = String(state.bpm);
+  if (player) player.setBpm(state.bpm);
+  updateBpmInfo();
+});
+$('#fsLead').addEventListener('change', e => { setLead(e.target.checked); });
+$('#fsFollow').addEventListener('change', e => { setFollow(e.target.checked); });
+$('#fsMute').addEventListener('change', e => {
+  state.muted = e.target.checked;
+  if (player) player.setMuted(state.muted);
+});
+
+// ---------- 领读/跟读开关（P1.5 语义） ----------
+// 取消领读 → 跟读自动取消（UI 同步）；
+// 取消跟读 → 只是没有跟读声音，领读/画面节拍/总拍数/格位点亮完全不变。
+function applyToggles() {
+  $('#ckLead').checked = state.leadEnabled;
+  $('#ckFollow').checked = state.followEnabled;
+  $('#ckFollow').disabled = !state.leadEnabled;
+  syncFsControls();
+  if (player) {
+    player.setLeadEnabled(state.leadEnabled);
+    player.setFollowEnabled(state.followEnabled);
+  }
+  renderWordList();
+  updateBpmInfo();
+  updatePlayUi();
+}
+function setLead(v) {
+  state.leadEnabled = v !== false;
+  if (!state.leadEnabled) state.followEnabled = false; // 领读关闭 → 跟读自动取消
+  applyToggles();
+}
+function setFollow(v) {
+  state.followEnabled = v !== false && state.leadEnabled;
+  applyToggles();
+}
+$('#ckLead').addEventListener('change', e => setLead(e.target.checked));
+$('#ckFollow').addEventListener('change', e => setFollow(e.target.checked));
+
 // ---------- 右栏：参数 ----------
 $('#inTitle').addEventListener('input', e => { state.title = e.target.value.slice(0, 24); });
 $('#inSubtitle').addEventListener('input', e => { state.subtitle = e.target.value; });
 $('#inCredit').addEventListener('input', e => { state.credit = e.target.value; });
-$('#selSpeed').addEventListener('change', e => { state.bpm = Number(e.target.value); updateBpmInfo(); });
+$('#selSpeed').addEventListener('change', e => {
+  state.bpm = Number(e.target.value);
+  if (player) player.setBpm(state.bpm);
+  updateBpmInfo();
+});
 $('#selLoop').addEventListener('change', e => { state.loopCount = Number(e.target.value); updateBpmInfo(); });
-$('#ckLead').addEventListener('change', e => { state.leadEnabled = e.target.checked; });
-$('#ckFollow').addEventListener('change', e => { state.followEnabled = e.target.checked; renderWordList(); updateBpmInfo(); updatePlayUi(); });
 $('#selBgm').addEventListener('change', e => {
   state.bgmId = e.target.value;
   if (player) player.setBgmTrack(state.bgmId);
@@ -656,6 +799,7 @@ $('#selBgm').addEventListener('change', e => {
 $('#rngBgm').addEventListener('input', e => {
   state.bgmVolume = Number(e.target.value);
   $('#valBgm').textContent = state.bgmVolume;
+  syncFsControls();
   if (player) player.setBgmVolume(state.bgmVolume);
 });
 $('#inBg').addEventListener('change', e => {
@@ -676,8 +820,10 @@ $('#btnBgClear').addEventListener('click', () => {
 });
 
 function updateBpmInfo() {
-  const tl = scheduleBeats(state.entries, { bpm: state.bpm, loopCount: state.loopCount, followEnabled: state.followEnabled });
-  $('#bpmInfo').textContent = `${state.bpm} BPM · 每拍 ${tl.beatSec.toFixed(2)}s · 总 ${tl.totalBeats} 拍`;
+  const tl = scheduleBeats(state.entries, { bpm: state.bpm, loopCount: state.loopCount });
+  lastSchedule = tl;
+  const withCountdown = tl.totalBeats + tl.entries.length * COUNTDOWN_BEATS;
+  $('#bpmInfo').textContent = `${state.bpm} BPM · 每拍 ${tl.beatSec.toFixed(2)}s · 总 ${withCountdown} 拍（含倒计时）`;
 }
 updateBpmInfo();
 
@@ -742,4 +888,4 @@ $('#btnMp4').addEventListener('click', e => e.preventDefault());
 // ---------- 初始化 ----------
 loadBank();
 renderWordList();
-updatePlayUi();
+applyToggles();

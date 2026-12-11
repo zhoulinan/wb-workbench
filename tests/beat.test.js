@@ -69,11 +69,8 @@ console.log('[word plan]');
   eq(p3.leadBeats, 4, '长词领读 4 拍');
   eq(p3.followBeats, 4, '长词跟读 4 拍');
   eq(p3.bars, 2, '2 小节');
-  const pf = entryBeatPlan({ text: 'apple' }, false);
-  eq(pf.beats, 2, '跟读关闭：2 音节词只领读 2 拍');
-  eq(pf.followBeats, 0, '跟读关闭：无跟读拍');
-  const p3f = entryBeatPlan({ text: 'banana' }, false);
-  eq(p3f.beats, 4, '跟读关闭：3 音节词只领读 4 拍');
+  // P1.5：拍数结构不随跟读开关变化（开关由播放器控制声音）
+  eq(entryBeatPlan({ text: 'apple' }).beats, entryBeatPlan({ text: 'apple' }).beats, '拍数是纯结构（无开关参数）');
 }
 
 // ---------- 条目节拍方案：短语 ----------
@@ -90,8 +87,8 @@ console.log('[phrase plan]');
   ok(p2.base >= p2.wordCount * 2, '短语拍数 ≥ 词数×2');
   const long = entryBeatPlan({ text: 'a b c d e f g h i j', type: 'phrase' });
   eq(long.base, PHRASE_BEAT_CAP, '短语拍数设上限');
-  const pf = entryBeatPlan({ text: 'good morning', type: 'phrase' }, false);
-  eq(pf.beats, 3, '跟读关闭：短语只保留领读半场');
+  const pf = entryBeatPlan({ text: 'good morning', type: 'phrase' });
+  eq(pf.beats, 5, '短语结构固定：跟读开关不影响拍数');
 }
 
 // ---------- 条目节拍方案：句子 ----------
@@ -111,8 +108,8 @@ console.log('[sentence plan]');
   } else {
     eq(s2.base, raw, '拍数足够则不拉伸');
   }
-  const sf = entryBeatPlan({ text: 'I like apples.', type: 'sentence' }, false);
-  eq(sf.beats, Math.ceil(s1.base / 2), '跟读关闭：句子只保留领读半场');
+  const sf = entryBeatPlan({ text: 'I like apples.', type: 'sentence' });
+  eq(sf.beats, s1.base, '句子结构固定：跟读开关不影响拍数');
 }
 
 // ---------- bpm 映射 ----------
@@ -126,7 +123,6 @@ eq(scheduleBeats([{ word: 'cat' }], { bpm: 999 }).bpm, 120, '非法 bpm 回落 1
 eq(scheduleBeats([{ word: 'cat' }], { bpm: undefined }).bpm, 120, '缺省 bpm = 120');
 eq(scheduleBeats([{ word: 'cat' }], { bpm: 120, loopCount: 7 }).loopCount, 5, 'loopCount 上限 5');
 eq(scheduleBeats([{ word: 'cat' }], { bpm: 120, loopCount: 0 }).loopCount, 1, 'loopCount 下限 1');
-eq(scheduleBeats([{ word: 'cat' }], { bpm: 120, followEnabled: false }).followEnabled, false, 'followEnabled=false 透传');
 
 // ---------- 起始拍 = 前面条目拍数之和 ----------
 console.log('[start beats]');
@@ -167,12 +163,10 @@ console.log('[lead/follow phases]');
   }
   const roles = new Set(tl.beatTimeline.map(e => e.role));
   ok(roles.has('male') && roles.has('female'), '领读与跟读均出现');
-  // 跟读关闭：只有 male 拍
-  const tl2 = scheduleBeats([{ text: 'apple' }, { text: 'banana' }], { bpm: 120, followEnabled: false });
-  ok(tl2.beatTimeline.every(e => e.role === 'male'), '跟读关闭：全部拍为领读 male');
-  ok(tl2.entries.every(e => e.speakEvents.length === 1), '跟读关闭：每条目只排一次朗读');
-  ok(tl2.totalBeats < scheduleBeats([{ text: 'apple' }, { text: 'banana' }], { bpm: 120 }).totalBeats,
-    '跟读关闭总拍数减少');
+  // P1.5：跟读开关由播放器控制声音，引擎拍数结构固定
+  const tl2 = scheduleBeats([{ text: 'apple' }, { text: 'banana' }], { bpm: 120 });
+  eq(tl2.totalBeats, tl.totalBeats, '拍数结构固定（与跟读开关无关）');
+  ok(tl2.entries.every(e => e.speakEvents.length === 2), '朗读事件结构固定：每条目领读 + 跟读');
 }
 
 // ---------- cell 分配合法 ----------

@@ -82,6 +82,46 @@ export function isOverlongSentence(text) {
   return String(text || '').replace(/\s+/g, '').length > SENTENCE_LENGTH_LIMIT;
 }
 
+/**
+ * 解析当前应显示的条目：播放/暂停时取当前条目；待机取第一条（待机预览，不空框）。
+ * @returns {{item, isIdle, index}} item 为条目对象（可能为 null）
+ */
+export function resolveDisplayEntry(words, currentIndex, previewIndex = 0) {
+  const list = Array.isArray(words) ? words : [];
+  const idx = Number.isFinite(currentIndex) && currentIndex >= 0 && currentIndex < list.length
+    ? currentIndex
+    : -1;
+  if (idx >= 0) return { item: list[idx] || null, isIdle: false, index: idx };
+  const p = Math.min(Math.max(0, previewIndex | 0), Math.max(0, list.length - 1));
+  return { item: list[p] || null, isIdle: true, index: p };
+}
+
+/** 已点亮格集合：当前单元序之前的所有格位（补白停最后单元）。 */
+export function computeLitCells(entryCells, unitIdx) {
+  const cells = Array.isArray(entryCells) ? entryCells : [];
+  const u = Math.max(0, Math.min(Number(unitIdx) || 0, cells.length - 1));
+  const lit = new Set();
+  for (let i = 0; i <= u && i < cells.length; i++) lit.add(cells[i]);
+  return lit;
+}
+
+/** 3-2-1 倒计时显示数字：本场第 1 拍 → 3，第 2 拍 → 2，第 3 拍 → 1。 */
+export function countdownNumber(beatInPhase, countdownBeats = 3) {
+  const n = countdownBeats - (Math.max(1, beatInPhase | 0) - 1);
+  return Math.max(1, Math.min(countdownBeats, n));
+}
+
+/** 纸卡配色（浅卡深字，投影视读性硬门槛）：领读暖纸 / 跟读冷纸 + 深色文字。 */
+export const PAPER = {
+  male: { fillTop: '#fff8e8', fillBottom: '#fbeecb', tint: 'rgba(245,166,35,0.10)' },
+  female: { fillTop: '#f4f9ff', fillBottom: '#dfeafc', tint: 'rgba(91,155,213,0.10)' },
+  ink: '#3b2f1e',
+  inkSoft: '#6b5a40',
+  grain: 'rgba(120,90,40,0.05)',
+  glowActive: '#4aa3ff',
+  dashLit: 'rgba(90,120,180,0.75)',
+};
+
 /** 画布字体栈：英文用 Andika（本地加载，单层 a/g）；中文回退系统黑体。 */
 export const EN_FONT = "'Andika', 'Segoe UI', 'Microsoft YaHei', sans-serif";
 export const CN_FONT = "'Microsoft YaHei', 'PingFang SC', 'Segoe UI', sans-serif";

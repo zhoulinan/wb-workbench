@@ -7,6 +7,7 @@ export const THEMES = [
     id: 'bright-stage',
     name: '明亮舞台',
     dark: false,
+    stage: true, // A 方向：绚丽舞台场景（拱门/灯束/侧塔/地台/彩纸/粒子/暗角）
     bg: { type: 'radial', stops: ['#fdf6ec', '#f7e8d0', '#eddcb8'] },
     grid: { color: 'rgba(190,160,110,0.35)', gap: 4, mode: 'line' },
     cells: {

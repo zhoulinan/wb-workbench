@@ -1,13 +1,12 @@
 // 节拍引擎（纯函数）：输入条目表 + 参数，输出调度序列。
 // 不依赖 DOM / Audio，便于单元测试。
 //
-// W-003 P1 节奏规则：
+// W-003 P1.5 节奏规则：
 // - 单词：领读 2 拍（男声）+ 跟读 2 拍（女声）；1–2 音节 4 拍，≥3 音节扩展到 8 拍（两小节）。
 // - 短语：拍数 = 词数 × 2 + 音节补偿（每超出 2 音节 +1 拍，设上限）；整条一次领读 + 一次跟读。
-// - 句子：拍数 = max(词数×2, 非空字符数×0.6) 取整（下限 4）；读不完自动拉长（≤1.5×）；
-//   整句一次领读 + 一次跟读。
-// - 跟读总开关：关闭时只保留领读半场，拍数相应减少。
+// - 句子：拍数 = max(词数×2, 非空字符数×0.6) 取整（下限 4）；读不完自动拉长（≤1.5×）。
 // - 领读/跟读按「场」划分：每条目前半场领读（male）、后半场跟读（female）。
+// - 跟读总开关只决定「是否有跟读声音」：拍数、画面节拍、格位点亮与总拍数不变（P1.5 修复）。
 
 export const ENTRY_TYPES = ['word', 'phrase', 'sentence'];
 export const PHRASE_BEAT_CAP = 16;
@@ -93,14 +92,16 @@ export function beatLayout(syllables) {
   return syllables >= 3 ? { bars: 2, beats: 8 } : { bars: 1, beats: 4 };
 }
 
+/** 播放时每条目前的 3-2-1 倒计时拍数（播放器插入，不计入静态拍数结构）。 */
+export const COUNTDOWN_BEATS = 3;
+
 /**
- * 条目节拍方案（P1 规则核心，纯函数）。
+ * 条目节拍方案（P1.5 规则核心，纯函数）。跟读开关不影响拍数。
  * @param {{text?:string, word?:string, type?:string, syllables?:number}} item
- * @param {boolean} followEnabled 跟读总开关（false → 只领读，拍数减半场）
  * @returns {{type, syllables, units, wordCount, chars, base, leadBeats, followBeats, beats, bars}}
- *   base 为跟读开启时的全场拍数；beats = leadBeats + followBeats（跟读关闭时 followBeats=0）。
+ *   base 为全场拍数；beats = leadBeats + followBeats（结构固定，跟读开关由播放器控制声音）。
  */
-export function entryBeatPlan(item, followEnabled = true) {
+export function entryBeatPlan(item) {
   const text = String((item && item.text) || (item && item.word) || '').trim();
   const type = item && ENTRY_TYPES.includes(item.type) ? item.type : detectType(text);
   const wordCount = Math.max(1, countWords(text));
@@ -124,8 +125,8 @@ export function entryBeatPlan(item, followEnabled = true) {
   base = Math.max(2, base);
 
   const leadBeats = Math.ceil(base / 2);
-  const followBeats = followEnabled ? base - leadBeats : 0;
-  const beats = leadBeats + followBeats;
+  const followBeats = base - leadBeats;
+  const beats = base;
   const bars = Math.max(1, Math.round(beats / 4));
   return { type, syllables, units, wordCount, chars, base, leadBeats, followBeats, beats, bars };
 }
@@ -134,10 +135,11 @@ export function entryBeatPlan(item, followEnabled = true) {
  * 节拍调度（纯函数核心）。
  * @param {Array<{text?:string, word?:string, meaning?:string, type?:string, syllables?:number}>} items
  *   条目序列（顺序即播放顺序；兼容旧 word 字段）
- * @param {{bpm:number, loopCount?:number, followEnabled?:boolean}} opts
- *   bpm ∈ {90,120,140}；loopCount ≥1；followEnabled 跟读总开关（默认开）
+ * @param {{bpm:number, loopCount?:number}} opts
+ *   bpm ∈ {90,120,140}；loopCount ≥1。
+ *   跟读总开关由播放器控制声音；拍数结构与格位点亮不随开关变化（P1.5）。
  * @returns {{
- *   bpm, beatSec, totalBeats, loopCount, followEnabled,
+ *   bpm, beatSec, totalBeats, loopCount,
  *   entries: Array<{
  *     index, text, word, type, meaning, phonetic,
  *     syllables, units, wordCount, bars, beats, leadBeats, followBeats,
@@ -163,7 +165,6 @@ export function scheduleBeats(items, opts = {}) {
   if (!bpmSet.includes(bpm)) bpm = 120;
   const beatSec = 60 / bpm;
   const loopCount = Math.max(1, Math.min(5, Math.floor(Number(opts.loopCount) || 1)));
-  const followEnabled = opts.followEnabled !== false;
 
   const entries = [];
   const timeline = [];
@@ -174,7 +175,7 @@ export function scheduleBeats(items, opts = {}) {
     for (let i = 0; i < items.length; i++) {
       const item = items[i] || {};
       const text = String(item.text ?? item.word ?? '');
-      const plan = entryBeatPlan({ text, type: item.type, syllables: item.syllables }, followEnabled);
+      const plan = entryBeatPlan({ text, type: item.type, syllables: item.syllables });
       const { type, syllables, units, leadBeats, beats } = plan;
       const startBeat = cursor;
       // 每条目独立洗牌 0-3，单元序号取模映射到格位（长条目两轮点亮）
@@ -182,10 +183,9 @@ export function scheduleBeats(items, opts = {}) {
       const cells = Array.from({ length: units }, (_, u) => shuffled[u % 4]);
 
       const syllableBeats = [];
+      // 朗读事件（结构固定）：每条目领读一次 + 跟读一次；播放器按开关决定是否发声
       const speakEvents = [{ beat: startBeat, absoluteBeat: startBeat, role: 'male', text }];
-      if (followEnabled) {
-        speakEvents.push({ beat: leadBeats, absoluteBeat: startBeat + leadBeats, role: 'female', text });
-      }
+      speakEvents.push({ beat: leadBeats, absoluteBeat: startBeat + leadBeats, role: 'female', text });
 
       for (let b = 0; b < beats; b++) {
         const absoluteBeat = startBeat + b;
@@ -213,7 +213,7 @@ export function scheduleBeats(items, opts = {}) {
           isLast: isFinalEntry && b === beats - 1,
         });
 
-        // 朗读事件：只有单元拍进入 timeline（领读一轮 + 跟读一轮）
+        // 朗读单元事件（结构固定，含跟读轮；播放器按开关决定是否发声）
         if (isSyllable) {
           timeline.push({
             absoluteBeat,
@@ -223,10 +223,8 @@ export function scheduleBeats(items, opts = {}) {
             role,
             word: text,
             text,
-            // timeline 的 isLast 落在最后一个被朗读的单元上
-            isLast: isFinalEntry
-              && unitIdx === units - 1
-              && (followEnabled ? inFollow : !inFollow),
+            // timeline 的 isLast 落在最后一个被朗读的单元上（跟读轮）
+            isLast: isFinalEntry && unitIdx === units - 1 && inFollow,
           });
         }
       }
@@ -260,7 +258,6 @@ export function scheduleBeats(items, opts = {}) {
     beatSec,
     totalBeats: cursor,
     loopCount,
-    followEnabled,
     entries,
     timeline,
     beatTimeline,
