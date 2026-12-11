@@ -13,15 +13,20 @@ const MODEL_NAMES = ['theater-stage', 'stage-curtain', 'cinema-seat', 'spotlight
 export const STAGE_THEMES = {
   'bright-stage': {
     name: '明亮舞台',
-    top: '#2b2a6e', bottom: '#0b0b22', glow: '#3b36a0',
-    floor: '#141438', floorMetal: 0.55, floorRough: 0.32,
+    top: '#303a78', bottom: '#141b40', glow: '#4a58bd',
+    floor: '#1b1c48', floorMetal: 0.5, floorRough: 0.34,
     hue: 205, sat: 0.55, bright: 1.08, contrast: 1.0,
-    seatHue: 238, seatSat: 1.35, seatBright: 1.15, seatTint: '#8a82ff',
-    curtainHue: 214, curtainSat: 0.35, curtainBright: 1.28, curtainTint: '#eef4ff', stageTint: '#c9d6ff',
-    trussTint: '#b6c0ea',
-    key: '#eef3ff', keyIntensity: 175, fill: '#7d8cff', rim: '#b6c2ff',
+    seatHue: 238, seatSat: 1.45, seatBright: 1.22, seatTint: '#9b93ff', seatEmissive: 0.22,
+    curtainHue: 214, curtainSat: 0.35, curtainBright: 1.32, curtainTint: '#eef4ff', stageTint: '#c9d6ff',
+    trussTint: '#c3cdf4',
+    key: '#f2f5ff', keyIntensity: 180, fill: '#8fa4ff', rim: '#d3dbff',
+    hemi: 0.74, fillScale: 0.6, rimScale: 0.64,
+    sideLights: true, seatWash: 82,
+    vignetteScale: 0.5,
+    // 侧墙/侧席补光：加色叠在底板边缘，模拟两侧面光（左蓝紫、右冷灰）
+    sideWash: { left: [8, 55, 50, 0.42], right: [180, 155, 48, 0.56], radius: 0.46 },
     beam: '#cfe0ff', beamOpacity: 0.18,
-    floorGlow: '#5c68e8',
+    floorGlow: '#6c7bf0',
     confetti: ['#ffd36e', '#7f9cff', '#ffffff', '#ff7ab8', '#9d7bff'],
     stars: 0, bloom: 0.26,
   },
@@ -148,7 +153,7 @@ function applyLook(root, theme, kind) {
         m.color = new THREE.Color('#ffffff');
       }
       if (kind === 'seat') {
-        m.emissive = new THREE.Color(theme.seatTint).multiplyScalar(0.16);
+        m.emissive = new THREE.Color(theme.seatTint).multiplyScalar(theme.seatEmissive == null ? 0.16 : theme.seatEmissive);
         m.emissiveIntensity = 1;
       }
       m.roughness = Math.min(1, (m.roughness == null ? 0.8 : m.roughness) * 0.95 + 0.05);
@@ -466,7 +471,7 @@ async function buildScene(themeId) {
   base.add(makeMedal(theme, { x: -11.2, y: 0, z: 5.2 }));
 
   // 灯光
-  scene.add(new THREE.HemisphereLight(new THREE.Color(theme.top), new THREE.Color(theme.floor), 0.68));
+  scene.add(new THREE.HemisphereLight(new THREE.Color(theme.top), new THREE.Color(theme.floor), theme.hemi == null ? 0.68 : theme.hemi));
   const key = new THREE.SpotLight(new THREE.Color(theme.key), theme.keyIntensity, 90, 0.62, 0.55, 1.2);
   key.position.set(0, 15, 10);
   key.target.position.set(0, 0, -6);
@@ -474,11 +479,11 @@ async function buildScene(themeId) {
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.bias = -0.0002;
   scene.add(key, key.target);
-  const fill = new THREE.SpotLight(new THREE.Color(theme.fill), theme.keyIntensity * 0.55, 80, 0.9, 0.9, 1.4);
+  const fill = new THREE.SpotLight(new THREE.Color(theme.fill), theme.keyIntensity * (theme.fillScale == null ? 0.55 : theme.fillScale), 80, 0.9, 0.9, 1.4);
   fill.position.set(-12, 9, 6);
   fill.target.position.set(0, 2, -6);
   scene.add(fill, fill.target);
-  const rim = new THREE.SpotLight(new THREE.Color(theme.rim), theme.keyIntensity * 0.6, 80, 0.9, 0.9, 1.4);
+  const rim = new THREE.SpotLight(new THREE.Color(theme.rim), theme.keyIntensity * (theme.rimScale == null ? 0.6 : theme.rimScale), 80, 0.9, 0.9, 1.4);
   rim.position.set(13, 10, 4);
   rim.target.position.set(0, 2, -6);
   scene.add(rim, rim.target);
@@ -486,9 +491,28 @@ async function buildScene(themeId) {
   front.position.set(0, 7, 26);
   front.target.position.set(0, 2, 2);
   scene.add(front, front.target);
-  const seatWash = new THREE.PointLight(new THREE.Color(theme.seatTint), 60, 28, 1.6);
+  const seatWash = new THREE.PointLight(new THREE.Color(theme.seatTint), theme.seatWash == null ? 60 : theme.seatWash, 28, 1.6);
   seatWash.position.set(0, 3.4, 16);
   scene.add(seatWash);
+
+  // 两侧面光：打亮侧墙、座椅与道具轮廓（明亮舞台专用；不影响霓虹/星空）
+  if (theme.sideLights) {
+    const sideKey = (color, intensity, x) => {
+      const l = new THREE.SpotLight(new THREE.Color(color), intensity, 60, 0.56, 0.9, 1.3);
+      l.position.set(x, 8.5, 10);
+      l.target.position.set(x * 0.94, 3.4, -2);
+      scene.add(l, l.target);
+      return l;
+    };
+    sideKey('#5c7bff', 110, -16);
+    sideKey('#f0f0fa', 95, 16);
+    const leftSeat = new THREE.PointLight(new THREE.Color('#7d8cff'), 45, 22, 1.5);
+    leftSeat.position.set(-11, 3.2, 13);
+    scene.add(leftSeat);
+    const rightSeat = new THREE.PointLight(new THREE.Color('#d9d8e8'), 36, 22, 1.5);
+    rightSeat.position.set(11, 3.2, 13);
+    scene.add(rightSeat);
+  }
 
   // 光效层（透明叠加）
   fx.add(makeBeam(new THREE.Color(theme.beam), theme.beamOpacity, -5.6, -1.5, 0.1));
@@ -548,7 +572,29 @@ function renderBase(built) {
   composer.render();
   outCtx.clearRect(0, 0, W, H);
   outCtx.drawImage(renderer.domElement, 0, 0, W, H);
+  // 关注度低的主题减弱边缘压暗；明亮舞台需要保留两侧亮度
+  outCtx.globalAlpha = built.theme.vignetteScale == null ? 1 : built.theme.vignetteScale;
   outCtx.drawImage(vignette, 0, 0);
+  outCtx.globalAlpha = 1;
+  const wash = built.theme.sideWash;
+  if (wash) {
+    // 两侧面光：加色渐变，保留原有纹理明暗；左蓝紫、右冷灰，向画面中心衰减
+    const radius = Math.round(W * (wash.radius || 0.58));
+    const addWash = (rgb, cx) => {
+      const g = outCtx.createRadialGradient(cx, H * 0.5, 0, cx, H * 0.5, radius);
+      const [r, gg, b, a] = rgb;
+      g.addColorStop(0, `rgba(${r},${gg},${b},${a})`);
+      g.addColorStop(0.55, `rgba(${r},${gg},${b},${a * 0.55})`);
+      g.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+      outCtx.save();
+      outCtx.globalCompositeOperation = 'lighter';
+      outCtx.fillStyle = g;
+      outCtx.fillRect(0, 0, W, H);
+      outCtx.restore();
+    };
+    addWash(wash.left, 0);
+    addWash(wash.right, W);
+  }
   outCtx.globalAlpha = 0.5;
   outCtx.drawImage(grain, 0, 0, W, H);
   outCtx.globalAlpha = 1;

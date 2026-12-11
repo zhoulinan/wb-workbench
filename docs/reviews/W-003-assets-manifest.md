@@ -1,6 +1,6 @@
 # W-003 素材清单与来源（W-003r）
 
-- 更新日期：2026-12-11
+- 更新日期：2026-12-12
 - 范围：播放画面预渲染舞台背景板、Andika 字体；不含词库数据与 BGM（沿用既有实现）。
 - 原则：只使用可商用/可再分发素材；逐文件登记来源、许可证、抓取日期与生成方式；原始 GLB 不入库。
 
@@ -36,12 +36,12 @@
 - 生成命令：`node tools/stage-render/render.mjs`（可加 `--probe` 输出数值探针）
 - 生成环境：Three.js r187 + Playwright（本机 Chrome 158 或 bundled Chromium），1920×1080，ACES Filmic，曝光 1.05。
 - 分层：`stage-*.webp` 为底板；`stage-*-fx.webp` 为带透明通道的光束/纸屑/尘埃层，播放时按“背景特效浓度”调透明度叠加。
-- 抓取/生成日期：2026-12-11（owner 三点修正后重渲：提亮蓝紫剧场、补拱门/座椅/奖牌/夹板/讲台/摄影机、减弱光晕）
+- 生成日期：2026-12-12（明亮舞台二次修正：两侧/顶部补光，座椅蓝紫提亮，侧墙面光左蓝右灰，减弱暗角；霓虹夜/星空未重渲）
 
 | 文件 | 主题 | 体积 | SHA-256 | 说明 |
 |---|---|---|---|---|
-| `src/assets/stage/stage-bright.webp` | 明亮舞台 | 174,032 B | `48fb030e78164cd1743e1b183c19a43f52b2a555f355975f9f2bcd3c1137249d` | 明亮蓝紫剧场、冷白幕布、奖牌/夹板/讲台/摄影机 |
-| `src/assets/stage/stage-bright-fx.webp` | 明亮舞台 | 167,638 B | `29ffecaa5ca3664e6debcbb2dfc0ecdb140f2fc61507cd2c499f810ad0ef31b6` | 冷白光束 + 彩屑 + 尘埃 |
+| `src/assets/stage/stage-bright.webp` | 明亮舞台 | 176,062 B | `daa3f6496746dbc6c297230bf901a6d2eadd31132bcff3bcc2f876a7409e5942` | 明亮蓝紫剧场、冷白幕布、两侧补光、奖牌/夹板/讲台/摄影机 |
+| `src/assets/stage/stage-bright-fx.webp` | 明亮舞台 | 178,232 B | `dbeef45eb6b8bf6927226d649cbc10610999765c97d2a1d5c85d2313fcf288fb` | 冷白光束 + 彩屑 + 尘埃 |
 | `src/assets/stage/stage-neon.webp` | 霓虹夜 | 159,140 B | `38b069a2693535cf568488cb1f6ec94314be3962514a7023fcb601269867b658` | 深蓝/品红舞台 |
 | `src/assets/stage/stage-neon-fx.webp` | 霓虹夜 | 152,184 B | `2fac792eb4aec68890bf9015cc8dfba6d631a8abff5830c826ab4082b2d92f73` | 品红/青色光束 |
 | `src/assets/stage/stage-starry.webp` | 星空单色 | 166,508 B | `ec22bfe363f6ffee51f7175494a39ed69c8949e1e6b70764cb4c637566c2eb3d` | 冷蓝灰单色舞台 + 星点 |
@@ -50,10 +50,10 @@
 渲染参数（可在 `tools/stage-render/scene.mjs` 主题表核对）：
 
 - 相机：Perspective 39°，位置 (0, 5.2, 24)，看向 (0, 4.6, -6)
-- 灯光：冷色 key/fill/rim 聚光 + 前向补光 + 座椅洗光；`ACESFilmicToneMapping`，曝光 1.05
-- 后处理：UnrealBloom（明亮舞台 0.26 / 霓虹夜 0.55 / 星空 0.30）+ 轻暗角 + 轻颗粒
+- 灯光：冷色 key/fill/rim 聚光 + 前向补光 + 座椅洗光；明亮舞台另加左右侧墙聚光、侧席点光与侧墙加色 wash（左蓝紫、右冷灰，半径 0.46W）；`ACESFilmicToneMapping`，曝光 1.05
+- 后处理：UnrealBloom（明亮舞台 0.26 / 霓虹夜 0.55 / 星空 0.30）+ 轻暗角（明亮舞台暗角强度 ×0.5）+ 轻颗粒
 - 调色：GLB 贴图先转灰度，再按主题乘色（座椅蓝紫、幕布冷白、舞台浅蓝紫），避免原模型的暖绿偏色
-- 背景板体积预算：≤400 KB/张（当前最大 174 KB）
+- 背景板体积预算：≤400 KB/张（当前最大 178,232 B ≈174 KB）
 
 ## 三、字体：Andika
 
@@ -62,6 +62,7 @@
 - 上游：SIL International · Andika（https://software.sil.org/andika/）
 - 引入日期：2026-12-11（自 W-003-p1 分支引入，沿用其 latin / latin-ext 子集）
 - 用途：英文单词/词条/标题；单层 a/g 为 owner 指定保留特征。中文使用系统黑体，不随包分发。
+- 字重：单词/词条使用 700（Andika Bold），浏览器内 `document.fonts.check('700 100px Andika')` 为 true 且 700 face 状态 loaded；未使用合成假粗体。
 
 ## 四、参考帧（仅验收证据，不入产品）
 

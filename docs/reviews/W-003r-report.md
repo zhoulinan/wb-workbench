@@ -3,7 +3,8 @@
 ## 状态
 
 - **完成**（M1 素材线 / M2 卡片排版 / M3 工作台参数 / M4 验收截图与并排图）
-- 代码提交：`3404d1a` + `78cbd7f`；报告提交 `bde2d92`（最终 HEAD 见 worker_done，分支未 push）
+- **2026-12-12 owner 二轮修正完成**：重渲明亮舞台底板（两侧/顶部补光、座椅蓝紫提亮、侧墙左蓝右灰）、确认 Andika Bold、重拍指定定帧与并排图
+- 代码提交：`3404d1a` + `78cbd7f`；报告提交 `bde2d92`；二轮修正提交号见 worker_done（分支未 push）
 - 合并前置：本分支已按协调员指示本地 `git merge zhoulinan/w003-p1`（`3e93c35`），p1 分支未改动、未 push。
 
 ## Worktree
@@ -11,7 +12,7 @@
 - 路径：`C:\workspace\worktrees\wb-workbench\wb-workbench\w003r-visual`
 - 分支：`zhoulinan/w003r-visual`（基于 main，无 upstream、未 push）
 - 基线提交：main `38f20b2` + p1 `7746ab3`（本地 merge）
-- 代码 HEAD：`78cbd7f`（报告提交后分支 HEAD 再 +1 个 docs 提交）
+- 代码 HEAD：`78cbd7f`（一轮）+ 二轮修正提交（见 worker_done；含新底板、截图与文档）
 
 ## 修改文件
 
@@ -75,10 +76,37 @@ node tools/shoot.mjs    # 8 张定帧 + 2 张并排 + 离线导出
 | 卡内标签 | 禁止 | 无「领读/跟读」 | 达标 |
 | 背景板体积 | ≤400KB/张 | 最大 174KB | 达标 |
 
+## owner 二轮修正（2026-12-12）
+
+只改明亮舞台底板与截图证据，不改卡片/节奏/参数逻辑；霓虹夜、星空两套未重渲。
+
+### 改动
+
+- `tools/stage-render/scene.mjs`：明亮舞台主题抬高顶部/底部/中央辉光，座椅改用更亮的蓝紫（`#9b93ff`，seatBright 1.22、自发光 0.22）；新增左右侧墙聚光（左蓝紫、右冷白）与侧席点光，侧墙叠加左蓝右灰的面光 wash（半径 0.46W）；暗角强度降为原来 0.5 倍，保留中央舞台聚光。
+- `src/assets/stage/stage-bright.webp` / `stage-bright-fx.webp`：重渲，176,062 B / 178,232 B；`stage-neon*`、`stage-starry*` 哈希未变。
+- 单词字重：Andika Bold 文件存在且浏览器内 700 face 为 loaded，`document.fonts.check('700 100px Andika') === true`；`renderer.js` 的单词/词条本就使用 700，本轮未使用合成假粗体。
+
+### 侧墙取样（1920×1080，`02-fullscreen-idle.png` 与底板同坐标）
+
+| 取样点 | 参考 | 本轮实测 | 偏差 | 结论 |
+|---|---|---|---|---|
+| 左 x=4%, y=50% | `#25458C` | `#264890` | R+1 / G+3 / B+4（≤3%） | 达标（±20%内） |
+| 右 x=96%, y=50% | `#848394` | `#7F8195` | R-5 / G-2 / B+1（≤4%） | 达标（±20%内） |
+| 中央顶部 | `#1A2744` | 维持中央舞台聚光，未被侧光洗白 | — | 保持接近 |
+
+### 本轮验证
+
+- `npm test`：**801 passed, 0 failed**。
+- `node tools/check.js`：`check wb-workbench: OK`。
+- `npm run build`：成功（仅 chunk >500KB 提示）。
+- `node tools/shoot.mjs`：重拍 02/04/05/06/07/08/10/11 与两张并排图；01/03/09 因明亮舞台更新同步刷新；10/11 与上版字节一致（未改霓虹/星空）；Console/pageerror/网络错误均为 0。Chromium 仍回退系统 Chrome 158。
+
 ## 证据
 
 - 8 张定帧：`docs/reviews/shots/01-workbench.png` … `08-single.png`
   - 01 工作台 / 02 全屏待机 / 03 倒计时 / 04 领读 / 05 跟读 / 06 结束 / 07 双排 / 08 单格
+  - 二轮修正后 02/04/05/06/07/08 已重拍，均使用新明亮舞台底板
+- 明亮舞台底板：`src/assets/stage/stage-bright.webp`（+ 光效层 `stage-bright-fx.webp`）
 - 附加：`09-export-offline.png`（离线导出）、`10-theme-neon.png`、`11-theme-starry.png`、`12-params-custom.png`（胶囊+点线+14px+网格+特效 100）
 - 并排对照（逐区块标注）：
   - `docs/reviews/shots/compare-reference-workbench-vs-current.png`
