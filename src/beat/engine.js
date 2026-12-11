@@ -1,5 +1,18 @@
-// 节拍引擎（纯函数）：输入词表 + 参数，输出调度序列。
+// 节拍引擎（纯函数）：输入条目表 + 参数，输出调度序列。
 // 不依赖 DOM / Audio，便于单元测试。
+//
+// W-003 P1.5 节奏规则：
+// - 单词：领读 2 拍（男声）+ 跟读 2 拍（女声）；1–2 音节 4 拍，≥3 音节扩展到 8 拍（两小节）。
+// - 短语：拍数 = 词数 × 2 + 音节补偿（每超出 2 音节 +1 拍，设上限）；整条一次领读 + 一次跟读。
+// - 句子：拍数 = max(词数×2, 非空字符数×0.6) 取整（下限 4）；读不完自动拉长（≤1.5×）。
+// - 领读/跟读按「场」划分：每条目前半场领读（male）、后半场跟读（female）。
+// - 跟读总开关只决定「是否有跟读声音」：拍数、画面节拍、格位点亮与总拍数不变（P1.5 修复）。
+
+export const ENTRY_TYPES = ['word', 'phrase', 'sentence'];
+export const PHRASE_BEAT_CAP = 16;
+export const SENTENCE_BEAT_CAP = 32;
+export const SENTENCE_STRETCH_MAX = 1.5;
+export const IMPORT_MAX_ENTRIES = 300;
 
 /**
  * 估算英文单词音节数：元音组计数 + 常见规则修正。
@@ -26,7 +39,7 @@ export function estimateSyllables(word) {
 }
 
 /**
- * 取词的有效音节数：词表数据自带音节数优先，否则估算。
+ * 取词条的有效音节数：自带音节数优先（1–16），否则估算。
  * @param {{word:string, syllables?:number}} item
  */
 export function effectiveSyllables(item) {
@@ -35,8 +48,43 @@ export function effectiveSyllables(item) {
   return estimateSyllables(item && item.word);
 }
 
+/** 词数统计：按空白切分。 */
+export function countWords(text) {
+  const parts = String(text || '').trim().split(/\s+/).filter(Boolean);
+  return parts.length;
+}
+
+/** 条目类型自动识别：含 .?! 或 >4 词 → sentence；2–4 词 → phrase；1 词 → word。 */
+export function detectType(text) {
+  const t = String(text || '').trim();
+  if (!t) return 'word';
+  if (/[.?!]/.test(t) || countWords(t) > 4) return 'sentence';
+  if (countWords(t) >= 2) return 'phrase';
+  return 'word';
+}
+
+/** 条目总音节：单词用元音组规则；短语/句子 = 各词音节之和（自带 syllables 优先）。 */
+export function effectiveEntrySyllables(item) {
+  const raw = Number(item && item.syllables);
+  if (Number.isFinite(raw) && raw >= 1 && raw <= 64) return Math.round(raw);
+  const text = String((item && item.text) || (item && item.word) || '').trim();
+  if (!text) return 1;
+  const type = (item && item.type) || detectType(text);
+  if (type === 'word') return estimateSyllables(text);
+  const parts = text.split(/\s+/).filter(Boolean);
+  return Math.max(1, parts.reduce((sum, w) => sum + estimateSyllables(w), 0));
+}
+
+/** 条目的「点亮单元」数：单词按音节；短语/句子按词。 */
+export function entryUnits(item) {
+  const text = String((item && item.text) || (item && item.word) || '').trim();
+  const type = (item && item.type) || detectType(text);
+  if (type === 'word') return effectiveEntrySyllables(item);
+  return Math.max(1, countWords(text));
+}
+
 /**
- * 词的节拍结构：>=3 音节 → 2 小节 8 拍；否则 1 小节 4 拍。
+ * 词条的节拍结构（>=3 音节 → 2 小节 8 拍；否则 1 小节 4 拍）。保留旧 API。
  * @param {number} syllables
  * @returns {{bars:number, beats:number}}
  */
@@ -44,37 +92,79 @@ export function beatLayout(syllables) {
   return syllables >= 3 ? { bars: 2, beats: 8 } : { bars: 1, beats: 4 };
 }
 
+/** 播放时每条目前的 3-2-1 倒计时拍数（播放器插入，不计入静态拍数结构）。 */
+export const COUNTDOWN_BEATS = 3;
+
+/**
+ * 条目节拍方案（P1.5 规则核心，纯函数）。跟读开关不影响拍数。
+ * @param {{text?:string, word?:string, type?:string, syllables?:number}} item
+ * @returns {{type, syllables, units, wordCount, chars, base, leadBeats, followBeats, beats, bars}}
+ *   base 为全场拍数；beats = leadBeats + followBeats（结构固定，跟读开关由播放器控制声音）。
+ */
+export function entryBeatPlan(item) {
+  const text = String((item && item.text) || (item && item.word) || '').trim();
+  const type = item && ENTRY_TYPES.includes(item.type) ? item.type : detectType(text);
+  const wordCount = Math.max(1, countWords(text));
+  const syllables = effectiveEntrySyllables({ text, type, syllables: item && item.syllables });
+  const chars = text.replace(/\s+/g, '').length;
+  const units = type === 'word' ? syllables : wordCount;
+
+  let base;
+  if (type === 'word') {
+    base = syllables >= 3 ? 8 : 4;
+  } else if (type === 'phrase') {
+    // 拍数 = 词数 × 2 + 音节补偿（每超出 2 音节 +1 拍，设上限）
+    base = Math.min(PHRASE_BEAT_CAP, wordCount * 2 + Math.max(0, syllables - 2));
+  } else {
+    // 句子：max(词数×2, 非空字符数×0.6) 取整，下限 4，上限 SENTENCE_BEAT_CAP
+    base = Math.max(Math.round(wordCount * 2), Math.round(chars * 0.6), 4);
+    base = Math.min(SENTENCE_BEAT_CAP, base);
+    // 读不完自动拉长（≤1.5×，单次拉伸）
+    if (base < syllables) base = Math.round(base * SENTENCE_STRETCH_MAX);
+  }
+  base = Math.max(2, base);
+
+  const leadBeats = Math.ceil(base / 2);
+  const followBeats = base - leadBeats;
+  const beats = base;
+  const bars = Math.max(1, Math.round(beats / 4));
+  return { type, syllables, units, wordCount, chars, base, leadBeats, followBeats, beats, bars };
+}
+
 /**
  * 节拍调度（纯函数核心）。
- * @param {Array<{word:string, syllables?:number}>} words 词序列（顺序即播放顺序）
+ * @param {Array<{text?:string, word?:string, meaning?:string, type?:string, syllables?:number}>} items
+ *   条目序列（顺序即播放顺序；兼容旧 word 字段）
  * @param {{bpm:number, loopCount?:number}} opts
- *   bpm ∈ {90,120,140}；loopCount ≥1
+ *   bpm ∈ {90,120,140}；loopCount ≥1。
+ *   跟读总开关由播放器控制声音；拍数结构与格位点亮不随开关变化（P1.5）。
  * @returns {{
- *   bpm, beatSec,
- *   totalBeats, loopCount,
+ *   bpm, beatSec, totalBeats, loopCount,
  *   entries: Array<{
- *     index, word, syllables, bars, beats,   // beats = 拍数
- *     startBeat, syllableBeats:[{beat, absoluteBeat, role:'male'|'female'}],
- *     cells:number[],   // 每音节对应的 cell（四宫格 0-3）
- *     loop:number
+ *     index, text, word, type, meaning, phonetic,
+ *     syllables, units, wordCount, bars, beats, leadBeats, followBeats,
+ *     startBeat, cells:number[],              // 每个点亮单元对应的格位
+ *     syllableBeats:[{beat, absoluteBeat, role:'male'|'female'}],
+ *     speakEvents:[{beat, absoluteBeat?, role:'male'|'female', text}],
+ *     loop
  *   }>,
- *   timeline: Array<{absoluteBeat:number, entryIndex:number, syllableIndex:number,
- *                    cell:number, role:'male'|'female', word:string, isLast:boolean}>,
- *   beatTimeline: Array<{absoluteBeat:number, entryIndex:number, syllableIndex:number,
- *                        cell:number, role:'male'|'female', word:string,
- *                        isSyllable:boolean, isLast:boolean}>
- *     // 长度恒等于 totalBeats：播放器按绝对拍索引，不再用音节事件数当拍数。
- *     // 音节拍 isSyllable=true；词的补白拍 isSyllable=false 且停在该词最后一个音节上。
+ *   timeline: Array<{absoluteBeat, entryIndex, syllableIndex, cell,
+ *                    role:'male'|'female', word, text, isLast}>,
+ *     // 每个被朗读的单元一个事件（领读一轮 + 跟读一轮）；TTS/格位点亮用它。
+ *   beatTimeline: Array<{absoluteBeat, entryIndex, syllableIndex, cell,
+ *                        role:'male'|'female', word, text, isSyllable, isLast}>
+ *     // 长度恒等于 totalBeats：播放器按绝对拍索引逐拍驱动。
+ *     // 音节/词单元拍 isSyllable=true；补白拍 isSyllable=false 且停在该条目最后一个单元上。
  * }}
- * 起始拍 = 前面所有词拍数之和；四宫格 cell = 每词独立洗牌 0-3 后按音节序取模。
- * 领读/跟读交替：偶数绝对拍 male（领读），奇数绝对拍 female（跟读）。
+ * 起始拍 = 前面所有条目拍数之和；格位 = 每条目独立洗牌后按单元序取模（长条目两轮点亮）。
+ * 领读/跟读按场划分：前半场 male（领读），后半场 female（跟读）。
  */
-export function scheduleBeats(words, opts) {
+export function scheduleBeats(items, opts = {}) {
   const bpmSet = [90, 120, 140];
-  let bpm = Number(opts && opts.bpm);
+  let bpm = Number(opts.bpm);
   if (!bpmSet.includes(bpm)) bpm = 120;
   const beatSec = 60 / bpm;
-  const loopCount = Math.max(1, Math.min(5, Math.floor(Number(opts && opts.loopCount) || 1)));
+  const loopCount = Math.max(1, Math.min(5, Math.floor(Number(opts.loopCount) || 1)));
 
   const entries = [];
   const timeline = [];
@@ -82,58 +172,81 @@ export function scheduleBeats(words, opts) {
   let cursor = 0; // 当前绝对拍
 
   for (let loop = 0; loop < loopCount; loop++) {
-    for (let i = 0; i < words.length; i++) {
-      const item = words[i] || { word: '' };
-      const syllables = effectiveSyllables(item);
-      const { bars, beats } = beatLayout(syllables);
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i] || {};
+      const text = String(item.text ?? item.word ?? '');
+      const plan = entryBeatPlan({ text, type: item.type, syllables: item.syllables });
+      const { type, syllables, units, leadBeats, beats } = plan;
       const startBeat = cursor;
-      // 每词独立洗牌 0-3，音节序号取模映射到四宫格 cell
-      const shuffled = shuffleCells(i * 2654435761 + loop * 40503 + syllables * 97);
-      const cells = [];
-      const entryBeats = [];
-      for (let s = 0; s < syllables; s++) {
-        const absoluteBeat = startBeat + s;
-        const role = absoluteBeat % 2 === 0 ? 'male' : 'female';
-        const cell = shuffled[s % 4];
-        cells.push(cell);
-        entryBeats.push({ beat: s, absoluteBeat, role });
-        timeline.push({
-          absoluteBeat,
-          entryIndex: i,
-          syllableIndex: s,
-          cell,
-          role,
-          word: item.word,
-          isLast: loop === loopCount - 1 && i === words.length - 1 && s === syllables - 1,
-        });
-      }
-      // 逐拍映射：长度 = 该词拍数（4 或 8）。音节拍对应各自音节事件，
-      // 补白拍沿用最后一个音节（画面保持在该词，直到下一词开始）。
+      // 每条目独立洗牌 0-3，单元序号取模映射到格位（长条目两轮点亮）
+      const shuffled = shuffleCells(i * 2654435761 + loop * 40503 + units * 97);
+      const cells = Array.from({ length: units }, (_, u) => shuffled[u % 4]);
+
+      const syllableBeats = [];
+      // 朗读事件（结构固定）：每条目领读一次 + 跟读一次；播放器按开关决定是否发声
+      const speakEvents = [{ beat: startBeat, absoluteBeat: startBeat, role: 'male', text }];
+      speakEvents.push({ beat: leadBeats, absoluteBeat: startBeat + leadBeats, role: 'female', text });
+
       for (let b = 0; b < beats; b++) {
         const absoluteBeat = startBeat + b;
-        const syllableIndex = Math.min(b, syllables - 1);
-        const isSyllable = b < syllables;
+        const inFollow = b >= leadBeats;
+        const role = inFollow ? 'female' : 'male';
+        const phaseStart = inFollow ? leadBeats : 0;
+        const rawUnit = b - phaseStart;
+        const unitIdx = Math.min(Math.max(0, rawUnit), units - 1);
+        const isSyllable = rawUnit >= 0 && rawUnit < units;
+        const isFinalEntry = loop === loopCount - 1 && i === items.length - 1;
+        const cell = cells[unitIdx];
+
+        syllableBeats.push({ beat: b, absoluteBeat, role });
+
         beatTimeline.push({
           absoluteBeat,
           entryIndex: i,
-          syllableIndex,
-          cell: cells[syllableIndex],
-          role: absoluteBeat % 2 === 0 ? 'male' : 'female',
-          word: item.word,
+          syllableIndex: unitIdx,
+          cell,
+          role,
+          word: text,
+          text,
           isSyllable,
-          isLast: isSyllable && loop === loopCount - 1 && i === words.length - 1 && syllableIndex === syllables - 1,
+          // 最后一拍 = 播放终点（beatTimeline 的 isLast 唯一）
+          isLast: isFinalEntry && b === beats - 1,
         });
+
+        // 朗读单元事件（结构固定，含跟读轮；播放器按开关决定是否发声）
+        if (isSyllable) {
+          timeline.push({
+            absoluteBeat,
+            entryIndex: i,
+            syllableIndex: unitIdx,
+            cell,
+            role,
+            word: text,
+            text,
+            // timeline 的 isLast 落在最后一个被朗读的单元上（跟读轮）
+            isLast: isFinalEntry && unitIdx === units - 1 && inFollow,
+          });
+        }
       }
+
       entries.push({
         index: i,
-        word: item.word,
+        text,
+        word: text, // 兼容旧字段
+        type,
         meaning: item.meaning || '',
+        phonetic: item.phonetic || '',
         syllables,
-        bars,
-        beats,          // 拍数（4 或 8）
+        units,
+        wordCount: plan.wordCount,
+        bars: plan.bars,
+        beats,
+        leadBeats,
+        followBeats: plan.followBeats,
         startBeat,
-        syllableBeats: entryBeats,  // 每音节拍明细
         cells,
+        syllableBeats,
+        speakEvents,
         loop,
       });
       cursor += beats;
@@ -152,7 +265,7 @@ export function scheduleBeats(words, opts) {
 }
 
 /**
- * 四宫格 cell 洗牌：确定性伪随机（seed 可复现，供测试与播放一致）。
+ * 格位洗牌：确定性伪随机（seed 可复现，供测试与播放一致）。
  * 返回 [0,1,2,3] 的一个排列。
  */
 export function shuffleCells(seed) {

@@ -2,17 +2,24 @@
 // 新增参数（主题微调 / BGM / 声音选择）全部内联进单文件离线 HTML。
 
 import { normalizeThemeParams, defaultBgmForTheme } from '../theme-params.js';
+import { detectType, effectiveEntrySyllables } from '../beat/engine.js';
 
-/** 归一化导出数据（纯函数，node 可测）。 */
+/** 归一化导出数据（纯函数，node 可测）。条目兼容旧 word 字段，新模型 text/type。 */
 export function normalizeLessonData(opts) {
   const themeId = opts.themeId || 'bright-stage';
   const v = Number(opts.bgmVolume);
   return {
-    words: (opts.words || []).map(w => ({
-      word: w.word,
-      meaning: w.meaning || '',
-      syllables: w.syllables || undefined,
-    })),
+    words: (opts.words || []).map(w => {
+      const text = String(w.text ?? w.word ?? '');
+      return {
+        text,
+        word: text,
+        type: w.type || detectType(text),
+        phonetic: w.phonetic || '',
+        meaning: w.meaning || '',
+        syllables: w.syllables || undefined,
+      };
+    }),
     title: opts.title || '',
     subtitle: opts.subtitle || '',
     themeId,
@@ -28,13 +35,18 @@ export function normalizeLessonData(opts) {
     bgmVolume: Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 50,
     leadVoice: typeof opts.leadVoice === 'string' ? opts.leadVoice : '',
     followVoice: typeof opts.followVoice === 'string' ? opts.followVoice : '',
+    // W-003 P1：版式（auto = 按条目类型推荐）与双排格行列参数
+    layout: opts.layout || 'auto',
+    gridRows: Number.isFinite(Number(opts.gridRows)) ? Number(opts.gridRows) : 2,
+    gridCols: Number.isFinite(Number(opts.gridCols)) ? Number(opts.gridCols) : 1,
   };
 }
 
 /**
  * 拼装导出 HTML（纯字符串函数，node 可测）。
  * @param {object} data normalizeLessonData 的产物
- * @param {{engineSrc, rendererSrc, themesSrc, playerSrc, themeParamsSrc?, bgmSrc?, voiceSrc?}} sources 模块源码字符串
+ * @param {{engineSrc, rendererSrc, layoutSrc?, themesSrc, playerSrc, themeParamsSrc?,
+ *          bgmSrc?, voiceSrc?, fontCssSrc?}} sources 模块源码字符串
  */
 export function assembleLessonHtml(data, sources) {
   // 安全序列化：把 JSON 里的所有「<」转义为 \u003c，杜绝 </script> 大小写/注释变体击穿。
@@ -46,6 +58,8 @@ export function assembleLessonHtml(data, sources) {
     .replace(/^\s*export\s+\{[^}]*\};?\s*$/gm, '')
     .replace(/^(\s*)export\s+(const|let|var|function|class)\b/gm, '$1$2');
   const inline = `
+/* === layout === */
+${stripModule(sources.layoutSrc)}
 /* === themes === */
 ${stripModule(sources.themesSrc)}
 /* === theme-params === */
@@ -74,6 +88,8 @@ ${stripModule(sources.playerSrc)}
   #stage{width:100vw;height:56.25vw;max-height:100vh;max-width:177.78vh;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
   canvas{width:100%;height:100%;display:block}
   #hint{position:fixed;left:12px;bottom:10px;color:#888;font:12px sans-serif;opacity:.75}
+  /* Andika 字体（SIL OFL 1.1）：数据 URI 内联，离线可用 */
+  ${sources.fontCssSrc || ''}
 </style>
 </head>
 <body>
@@ -102,10 +118,22 @@ const state = {
   themeId: DATA.themeId,
   title: DATA.title,
   subtitle: DATA.subtitle,
-  words: DATA.words.map(w => ({ word: w.word, meaning: w.meaning, syllables: effectiveSyllables(w) })),
+  words: DATA.words.map(w => ({
+    text: w.text ?? w.word,
+    word: w.word ?? w.text,
+    type: w.type || detectType(w.text ?? w.word),
+    phonetic: w.phonetic || '',
+    meaning: w.meaning || '',
+    syllables: effectiveEntrySyllables({ text: w.text ?? w.word, type: w.type, syllables: w.syllables }),
+  })),
   currentIndex: -1,
   currentCell: -1,
   currentSyllableIndex: null,
+  currentRole: null,
+  entryCells: [],
+  layout: DATA.layout || 'auto',
+  gridRows: DATA.gridRows || 2,
+  gridCols: DATA.gridCols || 1,
   themeParams: DATA.themeParams,
   bgmName: (typeof getTrack === 'function' ? getTrack(DATA.bgmId).name : ''),
   credit: DATA.credit,
@@ -124,8 +152,20 @@ function renderFrameNow() {
 }
 function loop() { renderFrameNow(); requestAnimationFrame(loop); }
 bgImage && (bgImage.onload = renderFrameNow);
-loop();
-updateHint();
+// Andika 字体就绪后再开始绘制（字体加载失败也在 1.5s 后兜底启动）
+let loopStarted = false;
+function startLoop() {
+  if (loopStarted) return;
+  loopStarted = true;
+  loop();
+  updateHint();
+}
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(startLoop);
+  setTimeout(startLoop, 1500);
+} else {
+  startLoop();
+}
 
 function startOrToggle() {
   if (player && player.playing) {
@@ -148,10 +188,13 @@ function startOrToggle() {
       state.currentIndex = f.currentIndex;
       state.currentCell = f.currentCell;
       state.currentSyllableIndex = f.currentSyllableIndex;
+      state.currentRole = f.role;
+      state.entryCells = f.entryCells || [];
       renderFrameNow();
     },
     onEnd() {
       state.currentIndex = -1; state.currentCell = -1; state.currentSyllableIndex = null;
+      state.currentRole = null; state.entryCells = [];
       player = null;
       updateHint();
     },

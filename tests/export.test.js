@@ -21,7 +21,7 @@ const sources = {
   playerSrc: readFileSync(path.join(root, 'src/play/player.js'), 'utf8'),
 };
 
-const baseWords = [{ word: 'apple', meaning: '苹果', syllables: 2 }, { word: 'banana', meaning: '香蕉', syllables: 3 }];
+const baseWords = [{ text: 'apple', meaning: '苹果', syllables: 2 }, { text: 'banana', meaning: '香蕉', syllables: 3 }];
 
 // ---------- (a) 注入场景：标题含 </script> ----------
 console.log('[injection]');
@@ -50,10 +50,12 @@ console.log('[injection]');
   const m2 = h2.match(/window\.__EXPORT_DATA__ = (.*);\n/);
   ok(m2 && !/[<]/.test(m2[1]), '大小写/注释变体注入同样被转义');
 
-  // word 字段注入也被转义
+  // word 字段注入也被转义（旧字段自动映射到 text）
   const h3 = assembleLessonHtml(normalizeLessonData({ words: [{ word: 'a</script>b', meaning: 'x' }] }), sources);
   const m3 = h3.match(/window\.__EXPORT_DATA__ = (.*);\n/);
   ok(m3 && !/[<]/.test(m3[1]), 'word 字段注入同样被转义');
+  const p3 = JSON.parse(m3[1].replace(/\\u003c/g, '<'));
+  eq(p3.words[0].text, 'a</script>b', '旧 word 字段映射到 text');
 
   // 结构完整：脚本块数量与闭合标签配对
   const opens = (html.match(/<script/g) || []).length;
@@ -74,6 +76,38 @@ console.log('[bg dataurl]');
   eq(parsed.bgImageDataUrl, png, 'DataURL 反解与原值一致');
   // 导出运行时确实把 DataURL 交给 Image
   ok(html.includes('new Image()') && html.includes('DATA.bgImageDataUrl'), '运行时使用 DATA.bgImageDataUrl 建图');
+}
+
+// ---------- (b2) 条目类型与版式随导出内联 ----------
+console.log('[entry types + layout]');
+{
+  const words = [
+    { text: 'apple', meaning: '苹果', syllables: 2 },
+    { text: 'good morning', meaning: '早上好', type: 'phrase' },
+    { text: 'I like apples very much.', meaning: '我非常喜欢苹果。' },
+  ];
+  const data = normalizeLessonData({ words, title: '混合条目', layout: 'auto', gridRows: 2, gridCols: 1 });
+  eq(data.words[0].type, 'word', '单词类型保留');
+  eq(data.words[1].type, 'phrase', '显式短语类型保留');
+  eq(data.words[2].type, 'sentence', '句子类型自动识别');
+  eq(data.layout, 'auto', '版式模式内联');
+  eq(data.gridRows, 2, '双排格行数内联');
+  eq(data.gridCols, 1, '双排格列数内联');
+  const html = assembleLessonHtml(data, sources);
+  const m = html.match(/window\.__EXPORT_DATA__ = (.*);\n/);
+  const parsed = JSON.parse(m[1].replace(/\\u003c/g, '<'));
+  eq(parsed.words.map(w => w.type).join(','), 'word,phrase,sentence', '导出数据含三种条目类型');
+}
+
+// ---------- (b3) Andika 字体 CSS 内联 ----------
+console.log('[font css inline]');
+{
+  const fontCssSrc = "@font-face{font-family:'Andika';src:url(data:font/woff2;base64,AAAA) format('woff2');}";
+  const html = assembleLessonHtml(normalizeLessonData({ words: baseWords, title: '字体测试' }), { ...sources, fontCssSrc });
+  ok(html.includes("font-family:'Andika'"), '@font-face CSS 内联进导出产物');
+  ok(html.includes('document.fonts.ready'), '运行时等待字体就绪后再绘制');
+  const noFont = assembleLessonHtml(normalizeLessonData({ words: baseWords }), sources);
+  ok(!noFont.includes('@font-face'), '未提供字体源码时不注入字体 CSS（node 测试路径）');
 }
 
 // ---------- (c) 标题同步 ----------
