@@ -211,7 +211,7 @@ export const PILL_BAND = Object.freeze({
 /** 中文提示（舞台上方居中）。owner 修正：墨迹约 5–6% 画面高。 */
 export const MEANING_LAYOUT = Object.freeze({
   centerY: 0.127 * H,
-  fontPx: 0.065 * H, // 汉字墨迹约 0.86em → 约 5.6% 画面高
+  fontPx: 0.062 * H, // 汉字墨迹约 0.86em → 约 5.3–5.8% 画面高
 });
 
 /** 底部进度/控制（浮在卡面之上）。 */

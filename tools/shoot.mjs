@@ -134,7 +134,7 @@ async function main() {
       words: [{ text: 'good morning', meaning: '早上好', type: 'phrase' }, { text: 'good night', meaning: '晚安', type: 'phrase' }],
       frame: { currentIndex: 0, currentCell: 0, currentSyllableIndex: 0, currentRole: 'male', entryCells: [0, 1], phase: 'lead', entryStartAt: 0 } }],
     ['08-single', { ...base, layout: 'single', endPage: null,
-      words: [{ text: 'I like apples.', meaning: '我喜欢苹果。', type: 'sentence', phonetic: '' }],
+      words: [{ text: 'apple', meaning: '苹果', type: 'word', syllables: 2 }],
       frame: { currentIndex: 0, currentCell: 0, currentSyllableIndex: 0, currentRole: 'male', entryCells: [0], phase: 'lead', entryStartAt: 0 } }],
     ['10-theme-neon', { ...base, themeId: 'neon-night', layout: 'quad', endPage: null,
       frame: { currentIndex: -1, currentCell: -1, currentSyllableIndex: null, currentRole: null, entryCells: [], phase: null, entryStartAt: 0 } }],
