@@ -23,7 +23,7 @@ THEMES.forEach(t => {
   const p = defaultThemeParams(t.id);
   ok(isValidThemeParams(t.id, p), `${t.name} 默认参数全部合法`);
   ok(BORDER_SHAPES.includes(p.borderShape) && LINE_STYLES.includes(p.lineStyle) && BACKGROUND_TYPES.includes(p.background), `${t.name} 枚举值合法`);
-  ok(p.lineWidth >= 3 && p.lineWidth <= 20, `${t.name} 线条粗细在 3-20`);
+  ok(p.lineWidth >= 4 && p.lineWidth <= 16, `${t.name} 线条粗细在 4-16`);
   ok(p.effects >= 0 && p.effects <= 100 && p.effects % 5 === 0, `${t.name} 特效浓度为 5% 步进`);
   ok(/^#[0-9a-f]{6}$/i.test(p.starColor) && /^#[0-9a-f]{6}$/i.test(p.glow), `${t.name} 星点色/辉光色为原创色值`);
   ok(p.wave.amplitude >= 4 && p.wave.amplitude <= 40 && p.wave.speed >= 0.2 && p.wave.speed <= 4 && p.wave.segments >= 4 && p.wave.segments <= 24, `${t.name} 波浪参数在合法区间`);
@@ -40,7 +40,7 @@ console.log('[override + clamp]');
   });
   eq(p.borderShape, 'wave', '边框形状覆盖为波浪');
   eq(p.lineStyle, 'dotted', '线条样式覆盖为点线');
-  eq(p.lineWidth, 20, '线条粗细上界收敛到 20');
+  eq(p.lineWidth, 16, '线条粗细上界收敛到 16');
   eq(p.background, 'stars', '背景类型覆盖为星空');
   eq(p.effects, 15, '特效浓度吸附到 5% 步进');
   eq(p.wave.amplitude, 40, '波浪幅度上界收敛');
@@ -62,8 +62,8 @@ console.log('[override + clamp]');
   eq(q.glow, d.glow, '非法辉光色回落默认');
   eq(JSON.stringify(q.wave), JSON.stringify(d.wave), '非法波浪参数回落默认');
 
-  const r = normalizeThemeParams('ink-mono', { lineWidth: 3, effects: 0, background: 'gradient' });
-  eq(r.lineWidth, PARAM_LIMITS.lineWidth.min, '线宽下界 3 可用');
+  const r = normalizeThemeParams('starry-mono', { lineWidth: 3, effects: 0, background: 'gradient' });
+  eq(r.lineWidth, PARAM_LIMITS.lineWidth.min, '线宽下界 4 可用');
   eq(r.effects, 0, '特效 0% 可用（关闭粒子/网格增强）');
   eq(r.background, 'gradient', '渐变背景可用');
 }
@@ -93,6 +93,8 @@ console.log('[export completeness]');
 const sources = {
   engineSrc: read('src/beat/engine.js'),
   rendererSrc: read('src/render/renderer.js'),
+  geometrySrc: read('src/render/geometry.js'),
+  layoutSrc: read('src/render/layout.js'),
   themesSrc: read('src/themes.js'),
   themeParamsSrc: read('src/theme-params.js'),
   bgmSrc: read('src/bgm.js'),
@@ -100,7 +102,7 @@ const sources = {
   playerSrc: read('src/play/player.js'),
 };
 {
-  const params = normalizeThemeParams('wave-rhythm', { borderShape: 'wave', background: 'stars', effects: 100, lineWidth: 20 });
+  const params = normalizeThemeParams('wave-rhythm', { borderShape: 'wave', background: 'stars', effects: 100, lineWidth: 16 });
   const data = normalizeLessonData({
     words: [{ word: 'apple', meaning: '苹果', syllables: 2 }],
     themeId: 'wave-rhythm', themeParams: params,
@@ -109,7 +111,7 @@ const sources = {
   eq(data.themeParams.borderShape, 'wave', '导出数据含波浪边框参数');
   eq(data.themeParams.background, 'stars', '导出数据含星空背景参数');
   eq(data.themeParams.effects, 100, '导出数据含特效浓度');
-  eq(data.themeParams.lineWidth, 20, '导出数据含线条粗细');
+  eq(data.themeParams.lineWidth, 16, '导出数据含线条粗细');
   eq(data.bgmId, 'focus-mode', '导出数据含 BGM 选择');
   eq(data.bgmVolume, 0, '导出数据含 0% 音量（关闭）');
   eq(data.leadVoice, 'Daniel', '导出数据含领读声音');
@@ -132,7 +134,7 @@ const sources = {
   eq(defaultData.bgmId, 'neon-night' === '' ? '' : THEMES.find(t => t.id === 'neon-night').bgmId, '缺省 BGM 随模板');
   eq(defaultData.bgmVolume, 50, '缺省 BGM 强度 50%');
   eq(defaultData.leadVoice, '', '缺省声音名为空（运行时回退默认）');
-  eq(defaultData.themeParams.background, 'stars', '缺省参数取模板默认（星空）');
+  eq(defaultData.themeParams.background, 'stage', '缺省参数取模板默认（舞台）');
   const minimal = assembleLessonHtml(defaultData, { engineSrc: '', rendererSrc: '', themesSrc: '', playerSrc: '' });
   ok(minimal.includes('__EXPORT_DATA__'), '旧 sources 形状仍可拼装（回归兼容）');
 }

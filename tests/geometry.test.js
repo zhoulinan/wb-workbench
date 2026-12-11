@@ -4,7 +4,7 @@ import {
   W, H, CARD_BOX, CARD_FILL_TOP, CARD_FILL_BOTTOM, CARD_ACCENTS,
   PILL_BAND, MEANING_LAYOUT, MIN_FONT_PX,
   computeCardRects, checkGeometry, fitWordFont, accentForCell, wavePolygon,
-  gridRowsCols, WORD_INK_RATIO,
+  cardGridRowsCols, WORD_INK_RATIO,
 } from '../src/render/geometry.js';
 
 let passed = 0, failed = 0;
@@ -46,7 +46,7 @@ console.log('[double / single geometry]');
   ok(s.length === 1, '单格 = 1 张卡');
   near(s[0].w / W, 0.9, 1e-9, '单格卡宽 = 90%');
   near(s[0].h / H, 0.765, 1e-9, '单格卡高 = 76.5%');
-  ok(gridRowsCols('double', 9, 9).rows === 3 && gridRowsCols('double', 9, 9).cols === 4, 'double 行列夹取 3×4');
+  ok(cardGridRowsCols('double', 9, 9).rows === 3 && cardGridRowsCols('double', 9, 9).cols === 4, 'double 行列夹取 3×4');
 }
 
 // ---------- 填充与强调色 ----------
@@ -110,7 +110,7 @@ console.log('[bands]');
   near(PILL_BAND.w / W, 0.9, 1e-9, '顶部词条占宽 90%');
   ok(PILL_BAND.y / H < 0.05, '顶部词条位于画面顶部');
   const ink = MEANING_LAYOUT.fontPx * 0.86;
-  ok(ink / H >= 0.08 && ink / H <= 0.10, '中文提示墨迹 8–10% 画面');
+  ok(ink / H >= 0.05 && ink / H <= 0.06, '中文提示墨迹 5–6% 画面（owner 修正）');
   ok(MEANING_LAYOUT.centerY < CARD_BOX.y, '中文提示在卡片区上方');
   ok(CARD_BOX.y / H > MEANING_LAYOUT.centerY / H, '中文提示不进卡');
 }

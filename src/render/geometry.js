@@ -43,17 +43,17 @@ export const WORD_INK_RATIO = Object.freeze({
 
 export const MIN_FONT_PX = 32;
 
-const LAYOUTS = ['quad', 'double', 'single'];
+const CARD_LAYOUTS = ['quad', 'double', 'single'];
 
-function clamp(n, min, max) { return Math.max(min, Math.min(max, Number(n) || 0)); }
+function clampNum(n, min, max) { return Math.max(min, Math.min(max, Number(n) || 0)); }
 
 /** 行列解析：quad 固定 2×2；double 默认 2×1（可 1–3 行 × 1–4 列）；single 1×1。 */
-export function gridRowsCols(layout, rows, cols) {
+export function cardGridRowsCols(layout, rows, cols) {
   if (layout === 'quad') return { rows: 2, cols: 2 };
   if (layout === 'double') {
     return {
-      rows: Math.round(clamp(rows == null ? 2 : rows, 1, 3)),
-      cols: Math.round(clamp(cols == null ? 1 : cols, 1, 4)),
+      rows: Math.round(clampNum(rows == null ? 2 : rows, 1, 3)),
+      cols: Math.round(clampNum(cols == null ? 1 : cols, 1, 4)),
     };
   }
   return { rows: 1, cols: 1 };
@@ -68,8 +68,8 @@ export function gridRowsCols(layout, rows, cols) {
  * @returns {Array<{x:number,y:number,w:number,h:number,row:number,col:number}>}
  */
 export function computeCardRects(layout, rows, cols, box = CARD_BOX) {
-  const mode = LAYOUTS.includes(layout) ? layout : 'quad';
-  const { rows: r, cols: c } = gridRowsCols(mode, rows, cols);
+  const mode = CARD_LAYOUTS.includes(layout) ? layout : 'quad';
+  const { rows: r, cols: c } = cardGridRowsCols(mode, rows, cols);
   const gapX = c > 1 ? GAP_X : 0;
   const gapY = r > 1 ? GAP_Y : 0;
   const cw = (box.w - gapX * (c - 1)) / c;
@@ -114,7 +114,7 @@ export function accentForCell(index, layout) {
  */
 export function fitWordFont(text, rect, opts = {}) {
   const t = String(text == null ? '' : text);
-  const layout = LAYOUTS.includes(opts.layout) ? opts.layout : 'quad';
+  const layout = CARD_LAYOUTS.includes(opts.layout) ? opts.layout : 'quad';
   const measure = typeof opts.measure === 'function'
     ? opts.measure
     : (s, px) => ({ width: 0.55 * px * Math.max(1, s.length), inkHeight: 0.72 * px });
@@ -208,10 +208,10 @@ export const PILL_BAND = Object.freeze({
   radius: 0.025 * H,
 });
 
-/** 中文提示（舞台上方居中，字号 8–10% 墨迹高）。 */
+/** 中文提示（舞台上方居中）。owner 修正：墨迹约 5–6% 画面高。 */
 export const MEANING_LAYOUT = Object.freeze({
-  centerY: 0.128 * H,
-  fontPx: 0.105 * H, // 汉字墨迹约 0.86em → 约 9% 画面高
+  centerY: 0.127 * H,
+  fontPx: 0.065 * H, // 汉字墨迹约 0.86em → 约 5.6% 画面高
 });
 
 /** 底部进度/控制（浮在卡面之上）。 */

@@ -8,50 +8,50 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const W = 1920, H = 1080;
-const MODEL_NAMES = ['theater-stage', 'stage-curtain', 'cinema-seat', 'spotlight', 'stage-light', 'stage-truss', 'red-carpet'];
+const MODEL_NAMES = ['theater-stage', 'stage-curtain', 'cinema-seat', 'spotlight', 'stage-light', 'stage-truss', 'red-carpet', 'clapperboard', 'director-chair', 'podium', 'movie-camera', 'light-stand'];
 
 export const STAGE_THEMES = {
   'bright-stage': {
     name: '明亮舞台',
-    top: '#171438', bottom: '#04040c', glow: '#262260',
-    floor: '#08081a', floorMetal: 0.62, floorRough: 0.28,
-    hue: 205, sat: 0.5, bright: 0.86, contrast: 1.02,
-    seatHue: 236, seatSat: 1.45, seatBright: 1.0, seatTint: '#7d76ff',
-    curtainHue: 214, curtainSat: 0.4, curtainBright: 1.05, curtainTint: '#dfe8ff',
-    trussTint: '#8892c8',
-    key: '#dfe8ff', keyIntensity: 150, fill: '#5c6bff', rim: '#9aa8ff',
-    beam: '#bcd2ff', beamOpacity: 0.16,
-    floorGlow: '#4654d8',
+    top: '#2b2a6e', bottom: '#0b0b22', glow: '#3b36a0',
+    floor: '#141438', floorMetal: 0.55, floorRough: 0.32,
+    hue: 205, sat: 0.55, bright: 1.08, contrast: 1.0,
+    seatHue: 238, seatSat: 1.35, seatBright: 1.15, seatTint: '#8a82ff',
+    curtainHue: 214, curtainSat: 0.35, curtainBright: 1.28, curtainTint: '#eef4ff', stageTint: '#c9d6ff',
+    trussTint: '#b6c0ea',
+    key: '#eef3ff', keyIntensity: 175, fill: '#7d8cff', rim: '#b6c2ff',
+    beam: '#cfe0ff', beamOpacity: 0.18,
+    floorGlow: '#5c68e8',
     confetti: ['#ffd36e', '#7f9cff', '#ffffff', '#ff7ab8', '#9d7bff'],
-    stars: 0, bloom: 0.38,
+    stars: 0, bloom: 0.26,
   },
   'neon-night': {
     name: '霓虹夜',
-    top: '#120a30', bottom: '#030209', glow: '#43105c',
-    floor: '#070412', floorMetal: 0.7, floorRough: 0.22,
-    hue: 248, sat: 1.2, bright: 0.78, contrast: 1.08,
-    seatHue: 250, seatSat: 1.5, seatBright: 0.95, seatTint: '#6f5fff',
-    curtainHue: 268, curtainSat: 1.25, curtainBright: 0.8, curtainTint: '#b9a6ff',
-    trussTint: '#7d88c4',
-    key: '#cfd8ff', keyIntensity: 140, fill: '#ff2ea6', rim: '#33e6ff',
+    top: '#1c0f45', bottom: '#05030f', glow: '#55147a',
+    floor: '#0c0820', floorMetal: 0.68, floorRough: 0.23,
+    hue: 248, sat: 1.2, bright: 0.9, contrast: 1.05,
+    seatHue: 250, seatSat: 1.45, seatBright: 1.02, seatTint: '#8877ff',
+    curtainHue: 268, curtainSat: 1.2, curtainBright: 0.95, curtainTint: '#c4a8ff', stageTint: '#9d8cff',
+    trussTint: '#929dd2',
+    key: '#dfe6ff', keyIntensity: 200, fill: '#ff3bb0', rim: '#40e8ff',
     beam: '#ff4fd0', beamOpacity: 0.2, beam2: '#3fd8ff',
-    floorGlow: '#ff2ea6',
+    floorGlow: '#e02a9a',
     confetti: ['#ff4fd0', '#3fd8ff', '#ffffff', '#9b5cff'],
-    stars: 0, bloom: 0.72,
+    stars: 0, bloom: 0.55,
   },
   'starry-mono': {
     name: '星空单色',
-    top: '#080d20', bottom: '#02030a', glow: '#14204a',
-    floor: '#050814', floorMetal: 0.55, floorRough: 0.36,
-    hue: 210, sat: 0.26, bright: 0.82, contrast: 1.05,
-    seatHue: 215, seatSat: 0.35, seatBright: 0.92, seatTint: '#8f9ccc',
-    curtainHue: 210, curtainSat: 0.22, curtainBright: 0.95, curtainTint: '#cdd8f6',
-    trussTint: '#8a96ba',
-    key: '#dbe6ff', keyIntensity: 150, fill: '#43589e', rim: '#8aa0e0',
-    beam: '#b9c8ff', beamOpacity: 0.12,
-    floorGlow: '#31488f',
+    top: '#111834', bottom: '#03040c', glow: '#1d2c5e',
+    floor: '#0a0e20', floorMetal: 0.55, floorRough: 0.34,
+    hue: 210, sat: 0.3, bright: 0.96, contrast: 1.03,
+    seatHue: 215, seatSat: 0.4, seatBright: 1.02, seatTint: '#a4b2de',
+    curtainHue: 210, curtainSat: 0.2, curtainBright: 1.05, curtainTint: '#dbe4ff', stageTint: '#c4cff2',
+    trussTint: '#a3aed0',
+    key: '#e6eeff', keyIntensity: 220, fill: '#566bb4', rim: '#9fb2f0',
+    beam: '#c6d4ff', beamOpacity: 0.13,
+    floorGlow: '#3e5cae',
     confetti: ['#ffffff', '#b9c8ff', '#7f8fbf', '#dfe8ff'],
-    stars: 900, bloom: 0.34,
+    stars: 900, bloom: 0.3,
   },
 };
 
@@ -63,7 +63,7 @@ renderer.setPixelRatio(1);
 renderer.setSize(W, H, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -81,6 +81,7 @@ function loadModel(name) {
 }
 
 const texCache = new Map();
+/** 贴图重调色：灰度化后按主题色 multiply（保留明暗细节，去掉原贴图的暖色/杂色）。 */
 function filteredTexture(srcTex, key, opt) {
   const id = (srcTex.uuid || '') + '|' + key;
   if (texCache.has(id)) return texCache.get(id);
@@ -91,8 +92,21 @@ function filteredTexture(srcTex, key, opt) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d');
-  g.filter = `hue-rotate(${opt.hue || 0}deg) saturate(${opt.sat == null ? 1 : opt.sat}) brightness(${opt.bright == null ? 1 : opt.bright}) contrast(${opt.contrast == null ? 1 : opt.contrast})`;
+  const gray = opt.tint ? 1 : (opt.sat == null ? 1 : opt.sat);
+  g.filter = `grayscale(${gray}) brightness(${opt.bright == null ? 1 : opt.bright}) contrast(${opt.contrast == null ? 1 : opt.contrast}) saturate(${opt.tint ? 1 : (opt.sat == null ? 1 : opt.sat)})`;
   try { g.drawImage(img, 0, 0, w, h); } catch (e) { return srcTex; }
+  if (opt.tint) {
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = opt.tint;
+    g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'source-over';
+    if (opt.wash) {
+      g.globalAlpha = 0.16;
+      g.fillStyle = opt.wash;
+      g.fillRect(0, 0, w, h);
+      g.globalAlpha = 1;
+    }
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.flipY = srcTex.flipY;
@@ -107,6 +121,7 @@ function filteredTexture(srcTex, key, opt) {
 }
 
 function applyLook(root, theme, kind) {
+  const tinted = kind === 'stage' || kind === 'curtain' || kind === 'seat';
   root.traverse(o => {
     if (!o.isMesh) return;
     o.castShadow = true;
@@ -115,22 +130,27 @@ function applyLook(root, theme, kind) {
     o.material = mats.map(src => {
       if (!src) return src;
       const m = src.clone();
-      if (m.map) {
-        const hue = kind === 'seat' ? theme.seatHue : kind === 'curtain' ? theme.curtainHue : theme.hue;
-        const sat = kind === 'seat' ? theme.seatSat : kind === 'curtain' ? theme.curtainSat : theme.sat;
+      if (m.map && tinted) {
+        const tint = kind === 'seat' ? theme.seatTint : kind === 'curtain' ? theme.curtainTint : theme.stageTint;
         const bright = kind === 'seat' ? theme.seatBright : kind === 'curtain' ? theme.curtainBright : theme.bright;
-        m.map = filteredTexture(src.map, kind + ':' + hue + ':' + sat + ':' + bright, {
-          hue, sat, bright, contrast: theme.contrast,
+        m.map = filteredTexture(src.map, kind + ':' + tint + ':' + bright, {
+          tint, bright, contrast: theme.contrast,
+          wash: kind === 'stage' ? theme.glow : null,
         });
+        m.color = new THREE.Color('#ffffff');
+      } else if (kind === 'seat') {
+        m.color = new THREE.Color(theme.seatTint);
+      } else if (kind === 'curtain') {
+        m.color = new THREE.Color(theme.curtainTint);
+      } else if (kind === 'truss') {
+        m.color = new THREE.Color(theme.trussTint);
+      } else {
+        m.color = new THREE.Color('#ffffff');
       }
       if (kind === 'seat') {
-        m.color = new THREE.Color(theme.seatTint);
         m.emissive = new THREE.Color(theme.seatTint).multiplyScalar(0.16);
         m.emissiveIntensity = 1;
       }
-      else if (kind === 'curtain') m.color = new THREE.Color(theme.curtainTint);
-      else if (kind === 'truss') m.color = new THREE.Color(theme.trussTint);
-      else m.color = new THREE.Color('#ffffff');
       m.roughness = Math.min(1, (m.roughness == null ? 0.8 : m.roughness) * 0.95 + 0.05);
       m.metalness = Math.min(1, (m.metalness || 0) + (kind === 'truss' ? 0.45 : 0.02));
       m.needsUpdate = true;
@@ -243,6 +263,35 @@ function makeDust(count = 420) {
   }));
 }
 
+
+function makeMedal(theme, pos) {
+  const g = new THREE.Group();
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x9aa4d8, metalness: 0.7, roughness: 0.3 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 2.7, 12), poleMat);
+  pole.position.y = 1.35;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.12, 20), poleMat);
+  base.position.y = 0.06;
+  const discMat = new THREE.MeshStandardMaterial({
+    color: 0xf2c14e, metalness: 0.85, roughness: 0.24,
+    emissive: new THREE.Color(0x7a5710), emissiveIntensity: 0.35,
+  });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.075, 32), discMat);
+  disc.rotation.x = Math.PI / 2;
+  disc.position.y = 2.55;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.045, 12, 36), discMat);
+  rim.position.set(0, 2.55, 0.05);
+  const star = new THREE.Mesh(new THREE.CircleGeometry(0.2, 5), new THREE.MeshBasicMaterial({ color: 0xffe7a0 }));
+  star.position.set(0, 2.55, 0.091);
+  const ribbonMat = new THREE.MeshStandardMaterial({ color: 0x4f6ef2, roughness: 0.7, side: THREE.DoubleSide });
+  const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.7), ribbonMat);
+  ribbon.position.set(0, 3.12, 0);
+  ribbon.rotation.x = 0.15;
+  g.add(pole, base, disc, rim, star, ribbon);
+  g.position.set(pos.x, pos.y, pos.z);
+  g.rotation.y = 0.35;
+  return g;
+}
+
 function makeBeam(color, opacity, x, z, rotZ, len = 18, radius = 3.2) {
   // 倒锥形光柱：顶部灯口收窄、底部散开；沿高度衰减 + 边缘柔化。
   const geo = new THREE.ConeGeometry(radius, len, 40, 1, true);
@@ -301,7 +350,8 @@ async function buildScene(themeId) {
   pool.position.set(0, 0.02, 1.5);
   base.add(pool);
 
-  const [stageSrc, curtainSrc, seatSrc, spotSrc, stageLightSrc, trussSrc, carpetSrc] = await Promise.all(MODEL_NAMES.map(loadModel));
+  const [stageSrc, curtainSrc, seatSrc, spotSrc, stageLightSrc, trussSrc, carpetSrc,
+    clapperSrc, chairSrc, podiumSrc, cameraSrc, standSrc] = await Promise.all(MODEL_NAMES.map(loadModel));
 
   // 主舞台
   const stage = stageSrc.clone(true);
@@ -375,8 +425,48 @@ async function buildScene(themeId) {
     }
   }
 
+
+  // 两侧道具：导演椅、灯架、讲台+场记板、摄影机、奖牌（增强明亮剧场的细节与纵深）
+  const chair = chairSrc.clone(true);
+  applyLook(chair, theme, 'truss');
+  normalize(chair, 1.3);
+  placeAt(chair, { x: -10.4, y: 0, z: 6.5, rotY: 0.55 });
+  base.add(chair);
+
+  const stand = standSrc.clone(true);
+  applyLook(stand, theme, 'truss');
+  normalize(stand, 1.5);
+  placeAt(stand, { x: -10.9, y: 0, z: 7.6, rotY: 0.3 });
+  base.add(stand);
+  const standLamp = spotSrc.clone(true);
+  applyLook(standLamp, theme, 'truss');
+  normalize(standLamp, 0.9);
+  placeAt(standLamp, { x: -10.9, y: 2.95, z: 7.6, rotY: 0.6 });
+  base.add(standLamp);
+
+  const podium = podiumSrc.clone(true);
+  applyLook(podium, theme, 'truss');
+  normalize(podium, 0.95);
+  placeAt(podium, { x: 10.6, y: 0, z: 5.2, rotY: -0.4 });
+  base.add(podium);
+
+  const clap = clapperSrc.clone(true);
+  applyLook(clap, theme, 'truss');
+  normalize(clap, 1.1);
+  clap.rotation.x = -0.85;
+  placeAt(clap, { x: 10.6, y: 2.02, z: 5.2, rotY: -0.2 });
+  base.add(clap);
+
+  const cameraProp = cameraSrc.clone(true);
+  applyLook(cameraProp, theme, 'truss');
+  normalize(cameraProp, 1.15);
+  placeAt(cameraProp, { x: 10.9, y: 0, z: 7.2, rotY: -0.85 });
+  base.add(cameraProp);
+
+  base.add(makeMedal(theme, { x: -11.2, y: 0, z: 5.2 }));
+
   // 灯光
-  scene.add(new THREE.HemisphereLight(new THREE.Color(theme.top), new THREE.Color(theme.floor), 0.42));
+  scene.add(new THREE.HemisphereLight(new THREE.Color(theme.top), new THREE.Color(theme.floor), 0.68));
   const key = new THREE.SpotLight(new THREE.Color(theme.key), theme.keyIntensity, 90, 0.62, 0.55, 1.2);
   key.position.set(0, 15, 10);
   key.target.position.set(0, 0, -6);
@@ -392,7 +482,7 @@ async function buildScene(themeId) {
   rim.position.set(13, 10, 4);
   rim.target.position.set(0, 2, -6);
   scene.add(rim, rim.target);
-  const front = new THREE.DirectionalLight(new THREE.Color('#c8d4ff'), 1.1);
+  const front = new THREE.DirectionalLight(new THREE.Color('#c8d4ff'), 1.25);
   front.position.set(0, 7, 26);
   front.target.position.set(0, 2, 2);
   scene.add(front, front.target);
@@ -417,8 +507,8 @@ vignette.width = W; vignette.height = H;
   const g = vignette.getContext('2d');
   const grad = g.createRadialGradient(W / 2, H * 0.46, H * 0.2, W / 2, H * 0.5, H * 0.92);
   grad.addColorStop(0, 'rgba(0,0,0,0)');
-  grad.addColorStop(0.62, 'rgba(0,0,0,0.12)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.62)');
+  grad.addColorStop(0.66, 'rgba(0,0,0,0.07)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.44)');
   g.fillStyle = grad;
   g.fillRect(0, 0, W, H);
 }
@@ -442,6 +532,7 @@ const outCtx = out.getContext('2d');
 
 let composer = null;
 function ensureComposer(scene, strength) {
+  // 每个主题的场景不同：必须重建 composer 的 RenderPass，否则会渲染上一个主题的场景。
   composer = new EffectComposer(renderer);
   composer.setSize(W, H);
   composer.addPass(new RenderPass(scene, camera));
@@ -453,7 +544,7 @@ function ensureComposer(scene, strength) {
 function renderBase(built) {
   built.fx.visible = false;
   renderer.setClearColor(0x05050c, 1);
-  if (!composer) ensureComposer(built.scene, built.theme.bloom);
+  ensureComposer(built.scene, built.theme.bloom);
   composer.render();
   outCtx.clearRect(0, 0, W, H);
   outCtx.drawImage(renderer.domElement, 0, 0, W, H);
@@ -518,7 +609,7 @@ window.StageRender = {
     built.fx.visible = true;
     built.fx.visible = false;
     renderer.setClearColor(0x05050c, 1);
-    if (!composer) ensureComposer(built.scene, built.theme.bloom);
+    ensureComposer(built.scene, built.theme.bloom);
     composer.render();
     return true;
   },

@@ -12,7 +12,8 @@
     "check": "node tools/check.js",
     "test:geometry": "node tests/geometry.test.js",
     "stage:render": "node tools/stage-render/render.mjs",
-    "stage:sample": "node tools/stage-render/sample-shot.mjs"
+    "stage:sample": "node tools/stage-render/sample-shot.mjs",
+    "shoot": "node tools/shoot.mjs"
   },
   "devDependencies": {
     "playwright": "^1.66.0",

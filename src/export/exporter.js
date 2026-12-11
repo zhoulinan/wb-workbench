@@ -4,6 +4,7 @@
 import { assembleLessonHtml, normalizeLessonData } from './assemble.js';
 import engineSrc from '../beat/engine.js?raw';
 import rendererSrc from '../render/renderer.js?raw';
+import geometrySrc from '../render/geometry.js?raw';
 import layoutSrc from '../render/layout.js?raw';
 import themesSrc from '../themes.js?raw';
 import themeParamsSrc from '../theme-params.js?raw';
@@ -35,7 +36,7 @@ export { normalizeLessonData };
  */
 export function buildStandaloneHtml(opts) {
   return assembleLessonHtml(normalizeLessonData(opts), {
-    engineSrc, rendererSrc, layoutSrc, themesSrc, themeParamsSrc, bgmSrc, voiceSrc, playerSrc,
+    engineSrc, rendererSrc, geometrySrc, layoutSrc, themesSrc, themeParamsSrc, bgmSrc, voiceSrc, playerSrc,
     fontCssSrc,
   });
 }

@@ -19,6 +19,7 @@ import andikaBoldUrl from './assets/fonts/Andika-Bold.woff2?url';
 import andikaBoldExtUrl from './assets/fonts/Andika-BoldExt.woff2?url';
 import { Player } from './play/player.js';
 import { buildStandaloneHtml } from './export/exporter.js';
+import { loadStageImages, stageAssetsDataUrls } from './stage-assets.js';
 
 const MAX_ENTRIES = IMPORT_MAX_ENTRIES;
 const state = {
@@ -155,11 +156,11 @@ app.innerHTML = `
               </select>
             </label>
             <label class="field">线条粗细 <b id="valLineWidth">6</b>px
-              <input id="rngLineWidth" class="rng" type="range" min="3" max="20" step="1" value="6">
+              <input id="rngLineWidth" class="rng" type="range" min="4" max="16" step="1" value="6">
             </label>
             <label class="field">背景类型
               <select id="selBackground" class="sel">
-                <option value="stars">星空</option><option value="grid">网格</option><option value="gradient">渐变</option>
+                <option value="stage">舞台</option><option value="stars">星空</option><option value="grid">网格</option><option value="gradient">渐变</option>
               </select>
             </label>
             <label class="field">特效浓度 <b id="valEffects">55</b>%
@@ -225,9 +226,11 @@ app.innerHTML = `
       </label>
       <label class="field">领读声音（男声）
         <select id="selLeadVoice" class="sel"></select>
+        <span id="leadVoiceHint" class="hint muted small"></span>
       </label>
       <label class="field">跟读声音（女声）
         <select id="selFollowVoice" class="sel"></select>
+        <span id="followVoiceHint" class="hint muted small"></span>
       </label>
       <label class="check"><input id="ckLead" type="checkbox" checked> 领读（男声节拍）</label>
       <label class="check"><input id="ckFollow" type="checkbox" checked> 跟读（女声节拍）</label>
@@ -478,6 +481,7 @@ function syncLayoutControls() {
 // ---------- ③ 主体模板：缩略图（渲染预览） ----------
 const themeRow = $('#themeRow');
 const THEME_THUMB = { w: 168, h: 94 };
+let stageImages = {};   // 主题 id → { base, fx }（异步加载，加载完成后重绘缩略图）
 function buildThemeButtons() {
   themeRow.innerHTML = '';
   THEMES.forEach(t => {
@@ -501,6 +505,7 @@ function buildThemeButtons() {
       layout: 'quad', gridRows: 2, gridCols: 1,
       phase: null, currentRole: null,
       bgmName: '', credit: '',
+      stageImages: stageImages[t.id] || null,
       progress: { i: 0, total: 0 },
       time: 800, beatPhase: 0,
     });
@@ -592,6 +597,7 @@ function currentState(extra = {}) {
     progress: { i: Math.max(0, frameInfo.currentIndex), total: state.entries.length },
     ...frameInfo,
     bgImage: state.bgImage,
+    stageImages: stageImages[state.themeId] || null,
     bgmName: getTrack(state.bgmId).name,
     credit: state.credit,
     ...extra,
@@ -845,6 +851,13 @@ function refreshVoices() {
   state.voices = listEnglishVoices('speechSynthesis' in window ? speechSynthesis.getVoices() : []);
   state.leadVoice = fillVoiceSelect($('#selLeadVoice'), 'male', state.leadVoice);
   state.followVoice = fillVoiceSelect($('#selFollowVoice'), 'female', state.followVoice);
+  const groups = groupVoices(state.voices);
+  $('#leadVoiceHint').textContent = !state.voices.length
+    ? '未检测到英文语音，将使用系统默认'
+    : (groups.male.length ? '已匹配男声；不可用时回退系统默认' : '未检测到男声，将回退系统默认');
+  $('#followVoiceHint').textContent = !state.voices.length
+    ? '未检测到英文语音，将使用系统默认'
+    : (groups.female.length ? '已匹配女声；不可用时回退系统默认' : '未检测到女声，将回退系统默认');
 }
 refreshVoices();
 if ('speechSynthesis' in window && speechSynthesis.addEventListener) {
@@ -854,38 +867,90 @@ $('#selLeadVoice').addEventListener('change', e => { state.leadVoice = e.target.
 $('#selFollowVoice').addEventListener('change', e => { state.followVoice = e.target.value; });
 
 // ---------- 导出 ----------
-$('#btnExport').addEventListener('click', () => {
+$('#btnExport').addEventListener('click', async () => {
   if (!state.entries.length) { alert('请先添加条目再导出'); return; }
-  const html = buildStandaloneHtml({
-    words: state.entries,
-    title: state.title,
-    subtitle: state.subtitle,
-    themeId: state.themeId,
-    themeParams: state.themeParams,
-    bgmId: state.bgmId,
-    bgmVolume: state.bgmVolume,
-    leadVoice: state.leadVoice,
-    followVoice: state.followVoice,
-    bpm: state.bpm,
-    loopCount: state.loopCount,
-    leadEnabled: state.leadEnabled,
-    followEnabled: state.followEnabled,
-    layout: state.layout,
-    gridRows: state.gridRows,
-    gridCols: state.gridCols,
-    credit: state.credit,
-    bgImageDataUrl: state.bgImageDataUrl,
-  });
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${(state.title || '课件').replace(/[\\/:*?"<>|]/g, '_')}.html`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  const btn = $('#btnExport');
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '正在打包…';
+  try {
+    // 背景板按当前主题抓取为 data URL，内联进单文件（仅舞台背景需要；失败则回落程序化背景）
+    const useStage = getTheme(state.themeId).stage && state.themeParams.background === 'stage';
+    const stageAssets = useStage ? await stageAssetsDataUrls(state.themeId) : null;
+    const html = buildStandaloneHtml({
+      words: state.entries,
+      title: state.title,
+      subtitle: state.subtitle,
+      themeId: state.themeId,
+      themeParams: state.themeParams,
+      bgmId: state.bgmId,
+      bgmVolume: state.bgmVolume,
+      leadVoice: state.leadVoice,
+      followVoice: state.followVoice,
+      bpm: state.bpm,
+      loopCount: state.loopCount,
+      leadEnabled: state.leadEnabled,
+      followEnabled: state.followEnabled,
+      layout: state.layout,
+      gridRows: state.gridRows,
+      gridCols: state.gridCols,
+      credit: state.credit,
+      bgImageDataUrl: state.bgImageDataUrl,
+      stageAssets,
+    });
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(state.title || '课件').replace(/[\\/:*?"<>|]/g, '_')}.html`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = original;
+  }
 });
 $('#btnMp4').addEventListener('click', e => e.preventDefault());
 
 // ---------- 初始化 ----------
+// 舞台背景板异步加载；加载完成后重绘模板缩略图（字体循环不受影响）
+const stageReady = loadStageImages().then(map => {
+  stageImages = map;
+  buildThemeButtons();
+  return true;
+});
 loadBank();
 renderWordList();
 applyToggles();
+
+// ---------- 截图/验收调试钩子（仅本机工具使用，不参与导出） ----------
+window.__wbDebug = {
+  stageReady,
+  setEntries(list) {
+    state.entries = [];
+    addEntries(list || [], { confirmOverlong: false });
+  },
+  setTheme(id) { setTheme(id); },
+  setLayout(layout, rows, cols) {
+    state.layout = layout || 'auto';
+    if (rows) state.gridRows = Number(rows);
+    if (cols) state.gridCols = Number(cols);
+    syncLayoutControls();
+  },
+  setParams(patch) {
+    state.themeParams = normalizeThemeParams(state.themeId, { ...state.themeParams, ...(patch || {}) });
+    syncControls();
+  },
+  snapshot(opts = {}) {
+    if (opts.themeId) setTheme(opts.themeId);
+    if (opts.words) this.setEntries(opts.words);
+    if (opts.layout) this.setLayout(opts.layout, opts.rows, opts.cols);
+    if (opts.params) this.setParams(opts.params);
+    if (opts.frame) frameInfo = { ...frameInfo, ...opts.frame };
+    if ('endPage' in opts) state.endPage = opts.endPage;
+    renderFrame(ctx, currentState({
+      time: Number.isFinite(opts.time) ? opts.time : performance.now(),
+      beatPhase: Number.isFinite(opts.beatPhase) ? opts.beatPhase : 0,
+    }));
+    return cv.toDataURL('image/png');
+  },
+};

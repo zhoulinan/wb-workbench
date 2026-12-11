@@ -209,4 +209,5 @@ body {
 /* 右栏 */
 .field { display: block; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
 .field .in, .field .sel { margin-top: 4px; }
+.field .hint { display: block; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 10px; cursor: pointer; }

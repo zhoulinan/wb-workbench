@@ -4,6 +4,19 @@
 import { normalizeThemeParams, defaultBgmForTheme } from '../theme-params.js';
 import { detectType, effectiveEntrySyllables } from '../beat/engine.js';
 
+/** 只接受 data URI 形式的舞台背景板，避免导出文件引用外部资源。 */
+function normalizeStageAssets(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = {};
+  for (const [id, pair] of Object.entries(raw)) {
+    if (!pair || typeof pair !== 'object') continue;
+    const base = typeof pair.base === 'string' && /^data:image\//.test(pair.base) ? pair.base : null;
+    const fx = typeof pair.fx === 'string' && /^data:image\//.test(pair.fx) ? pair.fx : null;
+    if (base) out[id] = { base, fx };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 /** 归一化导出数据（纯函数，node 可测）。条目兼容旧 word 字段，新模型 text/type。 */
 export function normalizeLessonData(opts) {
   const themeId = opts.themeId || 'bright-stage';
@@ -39,6 +52,8 @@ export function normalizeLessonData(opts) {
     layout: opts.layout || 'auto',
     gridRows: Number.isFinite(Number(opts.gridRows)) ? Number(opts.gridRows) : 2,
     gridCols: Number.isFinite(Number(opts.gridCols)) ? Number(opts.gridCols) : 1,
+    // 舞台背景板（data URI，按当前主题内联；无则运行期回落到程序化背景）
+    stageAssets: normalizeStageAssets(opts.stageAssets),
   };
 }
 
@@ -60,6 +75,8 @@ export function assembleLessonHtml(data, sources) {
   const inline = `
 /* === layout === */
 ${stripModule(sources.layoutSrc)}
+/* === geometry === */
+${stripModule(sources.geometrySrc)}
 /* === themes === */
 ${stripModule(sources.themesSrc)}
 /* === theme-params === */
@@ -114,6 +131,24 @@ if (DATA.bgImageDataUrl) {
   bgImage.src = DATA.bgImageDataUrl;
 }
 
+// 舞台背景板（导出时按当前主题内联为 data URI）
+const stageImages = {};
+if (DATA.stageAssets) {
+  Object.entries(DATA.stageAssets).forEach(([id, pair]) => {
+    const imgs = {};
+    ['base', 'fx'].forEach(k => {
+      if (pair && pair[k]) {
+        const im = new Image();
+        im.onload = () => { if (typeof renderFrameNow === 'function') renderFrameNow(); };
+        im.src = pair[k];
+        imgs[k] = im;
+      }
+    });
+    stageImages[id] = imgs;
+  });
+}
+const currentStageImages = stageImages[DATA.themeId] || null;
+
 const state = {
   themeId: DATA.themeId,
   title: DATA.title,
@@ -148,7 +183,7 @@ function updateHint() {
 }
 function renderFrameNow() {
   const ph = player ? player.phase() : { time: performance.now(), beatPhase: 0 };
-  renderFrame(ctx, { ...state, bgImage, time: ph.time, beatPhase: ph.beatPhase });
+  renderFrame(ctx, { ...state, bgImage, stageImages: currentStageImages, time: ph.time, beatPhase: ph.beatPhase });
 }
 function loop() { renderFrameNow(); requestAnimationFrame(loop); }
 bgImage && (bgImage.onload = renderFrameNow);

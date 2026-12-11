@@ -9,7 +9,7 @@
 - 套件页：https://grab3d.com/kits/cozy-studio-stage/
 - 许可证：**CC0 1.0 Universal**（公共领域贡献，无需署名）：https://creativecommons.org/publicdomain/zero/1.0/
 - 抓取日期：2026-12-11
-- 使用方式：下载 GLB 到项目外临时目录后，仅保留本场景需要的 7 个模型到 `tools/stage-render/models/`（该目录已加入 `.gitignore`，原始文件不入库）；用 Three.js 重新布局、打光、调色，渲染为 1920×1080 背景板。
+- 使用方式：下载 GLB 到项目外临时目录后，仅保留本场景需要的 12 个模型到 `tools/stage-render/models/`（该目录已加入 `.gitignore`，原始文件不入库）；用 Three.js 重新布局、打光、调色，渲染为 1920×1080 背景板。
 - 未使用原站（wordbeat.cn）任何素材/截帧作为背景。
 
 | 模型 | 模型页 | GLB 下载地址 | 文件大小 | 用途 |
@@ -21,30 +21,39 @@
 | Stage Light | https://grab3d.com/models/electronics/stage-light/ | https://grab3d.com/dl/stage-light/stage-light.glb | 1,130,240 B | 舞台灯 |
 | Stage Truss | https://grab3d.com/models/props/stage-truss/ | https://grab3d.com/dl/stage-truss/stage-truss.glb | 746,332 B | 顶部桁架 |
 | Red Carpet | https://grab3d.com/models/props/red-carpet/ | https://grab3d.com/dl/red-carpet/red-carpet.glb | 1,960,768 B | 通道/隔离带（调成冷色） |
+| Clapperboard | https://grab3d.com/models/props/clapperboard/ | https://grab3d.com/dl/clapperboard/clapperboard.glb | 608,300 B | 右侧讲台道具（夹板） |
+| Director Chair | https://grab3d.com/models/furniture/director-chair/ | https://grab3d.com/dl/director-chair/director-chair.glb | 634,800 B | 左侧导演椅 |
+| Podium | https://grab3d.com/models/furniture/podium/ | https://grab3d.com/dl/podium/podium.glb | 555,104 B | 右侧讲台 |
+| Movie Camera | https://grab3d.com/models/electronics/movie-camera/ | https://grab3d.com/dl/movie-camera/movie-camera.glb | 2,432,428 B | 右侧摄影机 |
+| Light Stand | https://grab3d.com/models/electronics/light-stand/ | https://grab3d.com/dl/light-stand/light-stand.glb | 1,064,132 B | 左侧灯架 |
+
+奖牌（gold medal）为 Three.js 程序化几何（圆盘 + 环 + 缎带），不依赖额外模型。
 
 逐模型页面 JSON-LD 均标注 `"license": "https://creativecommons.org/publicdomain/zero/1.0/"`（抓取日期 2026-12-11）。
 
 ## 二、渲染后的背景板（入库）
 
-- 生成命令：`node tools/stage-render/render.mjs`
-- 生成环境：Three.js r187 + Playwright（本机 Chrome 158 或 bundled Chromium），1920×1080，ACES Filmic，曝光 1.0。
+- 生成命令：`node tools/stage-render/render.mjs`（可加 `--probe` 输出数值探针）
+- 生成环境：Three.js r187 + Playwright（本机 Chrome 158 或 bundled Chromium），1920×1080，ACES Filmic，曝光 1.05。
 - 分层：`stage-*.webp` 为底板；`stage-*-fx.webp` 为带透明通道的光束/纸屑/尘埃层，播放时按“背景特效浓度”调透明度叠加。
-- 抓取/生成日期：2026-12-11
+- 抓取/生成日期：2026-12-11（owner 三点修正后重渲：提亮蓝紫剧场、补拱门/座椅/奖牌/夹板/讲台/摄影机、减弱光晕）
 
 | 文件 | 主题 | 体积 | SHA-256 | 说明 |
 |---|---|---|---|---|
-| `src/assets/stage/stage-bright.webp` | 明亮舞台 | 161,950 B | `3d8e0d3b3606cce2428bd923e9b4e9fe22f05f594be8f75e1b2c42fce03df9d3` | 蓝紫座椅、冷白幕布、深蓝背景 |
-| `src/assets/stage/stage-bright-fx.webp` | 明亮舞台 | 166,038 B | `2897385b0b0688d12ab2af4a2a5bdf5f4c55104344e83330fe32eda5e30a5c88` | 冷白光束 + 彩屑 + 尘埃 |
-| `stage-neon.webp` / `stage-neon-fx.webp` | 霓虹夜 | 待生成（门禁通过后） | — | 深蓝/品红 |
-| `stage-starry.webp` / `stage-starry-fx.webp` | 星空单色 | 待生成（门禁通过后） | — | 单色星空 |
+| `src/assets/stage/stage-bright.webp` | 明亮舞台 | 174,032 B | `48fb030e78164cd1743e1b183c19a43f52b2a555f355975f9f2bcd3c1137249d` | 明亮蓝紫剧场、冷白幕布、奖牌/夹板/讲台/摄影机 |
+| `src/assets/stage/stage-bright-fx.webp` | 明亮舞台 | 167,638 B | `29ffecaa5ca3664e6debcbb2dfc0ecdb140f2fc61507cd2c499f810ad0ef31b6` | 冷白光束 + 彩屑 + 尘埃 |
+| `src/assets/stage/stage-neon.webp` | 霓虹夜 | 159,140 B | `38b069a2693535cf568488cb1f6ec94314be3962514a7023fcb601269867b658` | 深蓝/品红舞台 |
+| `src/assets/stage/stage-neon-fx.webp` | 霓虹夜 | 152,184 B | `2fac792eb4aec68890bf9015cc8dfba6d631a8abff5830c826ab4082b2d92f73` | 品红/青色光束 |
+| `src/assets/stage/stage-starry.webp` | 星空单色 | 166,508 B | `ec22bfe363f6ffee51f7175494a39ed69c8949e1e6b70764cb4c637566c2eb3d` | 冷蓝灰单色舞台 + 星点 |
+| `src/assets/stage/stage-starry-fx.webp` | 星空单色 | 166,782 B | `98461268a7ec0b4e89bc4c115bdba38b84c3966f220b86663850d0f01d892e03` | 星点/尘埃层 |
 
 渲染参数（可在 `tools/stage-render/scene.mjs` 主题表核对）：
 
 - 相机：Perspective 39°，位置 (0, 5.2, 24)，看向 (0, 4.6, -6)
-- 灯光：冷色 key/fill/rim 聚光 + 前向补光 + 座椅洗光；`ACESFilmicToneMapping`
-- 后处理：UnrealBloom（明亮舞台 0.38 / 霓虹夜 0.72 / 星空 0.34）+ 暗角 + 轻颗粒
-- 调色：GLB 贴图经 hue-rotate/saturate/brightness 滤镜重染色；座椅蓝紫、幕布冷白、通道冷色
-- 背景板体积预算：≤400 KB/张（当前明亮舞台底板 158 KB、光效层 162 KB）
+- 灯光：冷色 key/fill/rim 聚光 + 前向补光 + 座椅洗光；`ACESFilmicToneMapping`，曝光 1.05
+- 后处理：UnrealBloom（明亮舞台 0.26 / 霓虹夜 0.55 / 星空 0.30）+ 轻暗角 + 轻颗粒
+- 调色：GLB 贴图先转灰度，再按主题乘色（座椅蓝紫、幕布冷白、舞台浅蓝紫），避免原模型的暖绿偏色
+- 背景板体积预算：≤400 KB/张（当前最大 174 KB）
 
 ## 三、字体：Andika
 
@@ -58,8 +67,8 @@
 
 以下截图来自既有验证材料，仅用于并排比对，不作为背景或界面素材：
 
-- `docs/reviews/W-003-P2-verify-reference-demo.png`
-- `docs/reviews/W-003-P2-verify-reference-workbench.png`
+- `docs/reviews/W-003-P2-verify-reference-workbench.png`（工作台参考帧；本轮取其预览区作舞台/词条/控件对照）
+- `docs/reviews/W-003-P2-verify-reference-demo.png`（原站空状态 0/0，未用于构图对照）
 - `docs/reviews/W-001r-shot-origin-*.png`
 
 ## 五、禁止项自查

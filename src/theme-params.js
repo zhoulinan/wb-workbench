@@ -5,9 +5,9 @@ import { getTheme } from './themes.js';
 
 export const BORDER_SHAPES = ['rounded', 'capsule', 'wave'];
 export const LINE_STYLES = ['solid', 'dashed', 'dotted'];
-export const BACKGROUND_TYPES = ['stars', 'grid', 'gradient'];
+export const BACKGROUND_TYPES = ['stage', 'stars', 'grid', 'gradient'];
 export const PARAM_LIMITS = {
-  lineWidth: { min: 3, max: 20 },
+  lineWidth: { min: 4, max: 16 },
   effects: { min: 0, max: 100, step: 5 },
   wave: { amplitude: { min: 4, max: 40 }, speed: { min: 0.2, max: 4 }, segments: { min: 4, max: 24 } },
 };
