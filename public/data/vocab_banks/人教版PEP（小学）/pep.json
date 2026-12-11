@@ -57,21 +57,160 @@
                 { "word": "leg", "phonetic": "/leɡ/", "meaning": "腿" }
               ]
             },
-            { "name": "Unit 4 We love animals", "words": [] },
-            { "name": "Unit 5 Let's eat!", "words": [] },
-            { "name": "Unit 6 How many?", "words": [] }
+            {
+              "name": "Unit 4 We love animals",
+              "words": [
+                { "word": "duck", "phonetic": "/dʌk/", "meaning": "鸭子" },
+                { "word": "pig", "phonetic": "/pɪɡ/", "meaning": "猪" },
+                { "word": "cat", "phonetic": "/kæt/", "meaning": "猫" },
+                { "word": "bear", "phonetic": "/beə(r)/", "meaning": "熊" },
+                { "word": "dog", "phonetic": "/dɒɡ/", "meaning": "狗" },
+                { "word": "elephant", "phonetic": "/ˈelɪfənt/", "meaning": "大象", "syllables": 3 },
+                { "word": "monkey", "phonetic": "/ˈmʌŋki/", "meaning": "猴子", "syllables": 2 },
+                { "word": "bird", "phonetic": "/bɜːd/", "meaning": "鸟" },
+                { "word": "tiger", "phonetic": "/ˈtaɪɡə(r)/", "meaning": "老虎", "syllables": 2 },
+                { "word": "panda", "phonetic": "/ˈpændə(r)/", "meaning": "熊猫", "syllables": 2 },
+                { "word": "zoo", "phonetic": "/zuː/", "meaning": "动物园" }
+              ]
+            },
+            {
+              "name": "Unit 5 Let's eat!",
+              "words": [
+                { "word": "bread", "phonetic": "/bred/", "meaning": "面包" },
+                { "word": "juice", "phonetic": "/dʒuːs/", "meaning": "果汁" },
+                { "word": "egg", "phonetic": "/eɡ/", "meaning": "蛋" },
+                { "word": "milk", "phonetic": "/mɪlk/", "meaning": "牛奶" },
+                { "word": "water", "phonetic": "/ˈwɔːtə(r)/", "meaning": "水", "syllables": 2 },
+                { "word": "cake", "phonetic": "/keɪk/", "meaning": "蛋糕" },
+                { "word": "fish", "phonetic": "/fɪʃ/", "meaning": "鱼" },
+                { "word": "rice", "phonetic": "/raɪs/", "meaning": "米饭" },
+                { "word": "hamburger", "phonetic": "/ˈhæmbɜːɡə(r)/", "meaning": "汉堡包", "syllables": 3 },
+                { "word": "hot dog", "phonetic": "/ˌhɒt ˈdɒɡ/", "meaning": "热狗", "syllables": 2 },
+                { "word": "French fries", "phonetic": "/ˌfrentʃ ˈfraɪz/", "meaning": "炸薯条", "syllables": 2 }
+              ]
+            },
+            {
+              "name": "Unit 6 How many?",
+              "words": [
+                { "word": "one", "phonetic": "/wʌn/", "meaning": "一" },
+                { "word": "two", "phonetic": "/tuː/", "meaning": "二" },
+                { "word": "three", "phonetic": "/θriː/", "meaning": "三" },
+                { "word": "four", "phonetic": "/fɔː(r)/", "meaning": "四" },
+                { "word": "five", "phonetic": "/faɪv/", "meaning": "五" },
+                { "word": "six", "phonetic": "/sɪks/", "meaning": "六" },
+                { "word": "seven", "phonetic": "/ˈsevn/", "meaning": "七", "syllables": 2 },
+                { "word": "eight", "phonetic": "/eɪt/", "meaning": "八" },
+                { "word": "nine", "phonetic": "/naɪn/", "meaning": "九" },
+                { "word": "ten", "phonetic": "/ten/", "meaning": "十" },
+                { "word": "doll", "phonetic": "/dɒl/", "meaning": "玩具娃娃" },
+                { "word": "birthday", "phonetic": "/ˈbɜːθdeɪ/", "meaning": "生日", "syllables": 2 },
+                { "word": "happy", "phonetic": "/ˈhæpi/", "meaning": "快乐的", "syllables": 2 },
+                { "word": "gift", "phonetic": "/ɡɪft/", "meaning": "礼物" }
+              ]
+            }
           ]
         },
         "三年级下册": {
           "grade": "三年级",
           "term": "下册",
           "units": [
-            { "name": "Unit 1 Welcome back to school!", "words": [] },
-            { "name": "Unit 2 My family", "words": [] },
-            { "name": "Unit 3 At the zoo", "words": [] },
-            { "name": "Unit 4 Where is my car?", "words": [] },
-            { "name": "Unit 5 Do you like pears?", "words": [] },
-            { "name": "Unit 6 How many?", "words": [] }
+            {
+              "name": "Unit 1 Welcome back to school!",
+              "words": [
+                { "word": "boy", "phonetic": "/bɔɪ/", "meaning": "男孩" },
+                { "word": "girl", "phonetic": "/ɡɜːl/", "meaning": "女孩" },
+                { "word": "teacher", "phonetic": "/ˈtiːtʃə(r)/", "meaning": "教师", "syllables": 2 },
+                { "word": "student", "phonetic": "/ˈstjuːdnt/", "meaning": "学生", "syllables": 2 },
+                { "word": "friend", "phonetic": "/frend/", "meaning": "朋友" },
+                { "word": "new", "phonetic": "/njuː/", "meaning": "新的" },
+                { "word": "meet", "phonetic": "/miːt/", "meaning": "遇见" },
+                { "word": "Canada", "phonetic": "/ˈkænədə/", "meaning": "加拿大", "syllables": 3 },
+                { "word": "China", "phonetic": "/ˈtʃaɪnə/", "meaning": "中国", "syllables": 2 },
+                { "word": "America", "phonetic": "/əˈmerɪkə/", "meaning": "美国", "syllables": 4 }
+              ]
+            },
+            {
+              "name": "Unit 2 My family",
+              "words": [
+                { "word": "father", "phonetic": "/ˈfɑːðə(r)/", "meaning": "父亲", "syllables": 2 },
+                { "word": "mother", "phonetic": "/ˈmʌðə(r)/", "meaning": "母亲", "syllables": 2 },
+                { "word": "grandfather", "phonetic": "/ˈɡrænfɑːðə(r)/", "meaning": "祖父", "syllables": 3 },
+                { "word": "grandmother", "phonetic": "/ˈɡrænmʌðə(r)/", "meaning": "祖母", "syllables": 3 },
+                { "word": "brother", "phonetic": "/ˈbrʌðə(r)/", "meaning": "兄弟", "syllables": 2 },
+                { "word": "sister", "phonetic": "/ˈsɪstə(r)/", "meaning": "姐妹", "syllables": 2 },
+                { "word": "man", "phonetic": "/mæn/", "meaning": "男人" },
+                { "word": "woman", "phonetic": "/ˈwʊmən/", "meaning": "女人", "syllables": 2 },
+                { "word": "family", "phonetic": "/ˈfæməli/", "meaning": "家庭", "syllables": 3 },
+                { "word": "who", "phonetic": "/huː/", "meaning": "谁" },
+                { "word": "dad", "phonetic": "/dæd/", "meaning": "爸爸" },
+                { "word": "mum", "phonetic": "/mʌm/", "meaning": "妈妈" }
+              ]
+            },
+            {
+              "name": "Unit 3 At the zoo",
+              "words": [
+                { "word": "tall", "phonetic": "/tɔːl/", "meaning": "高的" },
+                { "word": "short", "phonetic": "/ʃɔːt/", "meaning": "矮的；短的" },
+                { "word": "long", "phonetic": "/lɒŋ/", "meaning": "长的" },
+                { "word": "thin", "phonetic": "/θɪn/", "meaning": "瘦的" },
+                { "word": "fat", "phonetic": "/fæt/", "meaning": "胖的" },
+                { "word": "small", "phonetic": "/smɔːl/", "meaning": "小的" },
+                { "word": "big", "phonetic": "/bɪɡ/", "meaning": "大的" },
+                { "word": "giraffe", "phonetic": "/dʒəˈrɑːf/", "meaning": "长颈鹿", "syllables": 2 },
+                { "word": "deer", "phonetic": "/dɪə(r)/", "meaning": "鹿" },
+                { "word": "so", "phonetic": "/səʊ/", "meaning": "如此" },
+                { "word": "children", "phonetic": "/ˈtʃɪldrən/", "meaning": "儿童", "syllables": 2 },
+                { "word": "tail", "phonetic": "/teɪl/", "meaning": "尾巴" }
+              ]
+            },
+            {
+              "name": "Unit 4 Where is my car?",
+              "words": [
+                { "word": "on", "phonetic": "/ɒn/", "meaning": "在……上面" },
+                { "word": "in", "phonetic": "/ɪn/", "meaning": "在……里面" },
+                { "word": "under", "phonetic": "/ˈʌndə(r)/", "meaning": "在……下面", "syllables": 2 },
+                { "word": "chair", "phonetic": "/tʃeə(r)/", "meaning": "椅子" },
+                { "word": "desk", "phonetic": "/desk/", "meaning": "课桌" },
+                { "word": "cap", "phonetic": "/kæp/", "meaning": "帽子" },
+                { "word": "ball", "phonetic": "/bɔːl/", "meaning": "球" },
+                { "word": "box", "phonetic": "/bɒks/", "meaning": "盒子" },
+                { "word": "where", "phonetic": "/weə(r)/", "meaning": "在哪里" },
+                { "word": "boat", "phonetic": "/bəʊt/", "meaning": "小船" },
+                { "word": "map", "phonetic": "/mæp/", "meaning": "地图" },
+                { "word": "car", "phonetic": "/kɑː(r)/", "meaning": "小汽车" }
+              ]
+            },
+            {
+              "name": "Unit 5 Do you like pears?",
+              "words": [
+                { "word": "pear", "phonetic": "/peə(r)/", "meaning": "梨" },
+                { "word": "apple", "phonetic": "/ˈæpl/", "meaning": "苹果", "syllables": 2 },
+                { "word": "banana", "phonetic": "/bəˈnɑːnə/", "meaning": "香蕉", "syllables": 3 },
+                { "word": "watermelon", "phonetic": "/ˈwɔːtəmelən/", "meaning": "西瓜", "syllables": 4 },
+                { "word": "strawberry", "phonetic": "/ˈstrɔːbəri/", "meaning": "草莓", "syllables": 3 },
+                { "word": "grape", "phonetic": "/ɡreɪp/", "meaning": "葡萄" },
+                { "word": "like", "phonetic": "/laɪk/", "meaning": "喜欢" },
+                { "word": "some", "phonetic": "/sʌm/", "meaning": "一些" },
+                { "word": "fruit", "phonetic": "/fruːt/", "meaning": "水果" }
+              ]
+            },
+            {
+              "name": "Unit 6 How many?",
+              "words": [
+                { "word": "eleven", "phonetic": "/ɪˈlevn/", "meaning": "十一", "syllables": 3 },
+                { "word": "twelve", "phonetic": "/twelv/", "meaning": "十二" },
+                { "word": "thirteen", "phonetic": "/ˌθɜːˈtiːn/", "meaning": "十三", "syllables": 2 },
+                { "word": "fourteen", "phonetic": "/ˌfɔːˈtiːn/", "meaning": "十四", "syllables": 2 },
+                { "word": "fifteen", "phonetic": "/ˌfɪfˈtiːn/", "meaning": "十五", "syllables": 2 },
+                { "word": "sixteen", "phonetic": "/ˌsɪksˈtiːn/", "meaning": "十六", "syllables": 2 },
+                { "word": "seventeen", "phonetic": "/ˌsevnˈtiːn/", "meaning": "十七", "syllables": 3 },
+                { "word": "eighteen", "phonetic": "/ˌeɪˈtiːn/", "meaning": "十八", "syllables": 2 },
+                { "word": "nineteen", "phonetic": "/ˌnaɪnˈtiːn/", "meaning": "十九", "syllables": 2 },
+                { "word": "twenty", "phonetic": "/ˈtwenti/", "meaning": "二十", "syllables": 2 },
+                { "word": "kite", "phonetic": "/kaɪt/", "meaning": "风筝" },
+                { "word": "beautiful", "phonetic": "/ˈbjuːtɪfl/", "meaning": "美丽的", "syllables": 3 }
+              ]
+            }
           ]
         }
       }
@@ -112,22 +251,183 @@
                 { "word": "cute", "phonetic": "/kjuːt/", "meaning": "可爱的" }
               ]
             },
-            { "name": "Unit 3 My friends", "words": [] },
-            { "name": "Unit 4 My home", "words": [] },
-            { "name": "Unit 5 Dinner's ready", "words": [] },
-            { "name": "Unit 6 Meet my family!", "words": [] }
+            {
+              "name": "Unit 3 My friends",
+              "words": [
+                { "word": "strong", "phonetic": "/strɒŋ/", "meaning": "强壮的" },
+                { "word": "quiet", "phonetic": "/ˈkwaɪət/", "meaning": "安静的", "syllables": 2 },
+                { "word": "hair", "phonetic": "/heə(r)/", "meaning": "头发" },
+                { "word": "glasses", "phonetic": "/ˈɡlɑːsɪz/", "meaning": "眼镜", "syllables": 2 },
+                { "word": "shoe", "phonetic": "/ʃuː/", "meaning": "鞋" },
+                { "word": "hat", "phonetic": "/hæt/", "meaning": "帽子" },
+                { "word": "his", "phonetic": "/hɪz/", "meaning": "他的" },
+                { "word": "her", "phonetic": "/hɜː(r)/", "meaning": "她的" },
+                { "word": "science", "phonetic": "/ˈsaɪəns/", "meaning": "科学", "syllables": 2 },
+                { "word": "music", "phonetic": "/ˈmjuːzɪk/", "meaning": "音乐", "syllables": 2 },
+                { "word": "sports", "phonetic": "/spɔːts/", "meaning": "运动" },
+                { "word": "painting", "phonetic": "/ˈpeɪntɪŋ/", "meaning": "绘画", "syllables": 2 }
+              ]
+            },
+            {
+              "name": "Unit 4 My home",
+              "words": [
+                { "word": "home", "phonetic": "/həʊm/", "meaning": "家" },
+                { "word": "room", "phonetic": "/ruːm/", "meaning": "房间" },
+                { "word": "bedroom", "phonetic": "/ˈbedrʊm/", "meaning": "卧室", "syllables": 2 },
+                { "word": "living room", "phonetic": "/ˈlɪvɪŋ rʊm/", "meaning": "客厅", "syllables": 3 },
+                { "word": "study", "phonetic": "/ˈstʌdi/", "meaning": "书房", "syllables": 2 },
+                { "word": "kitchen", "phonetic": "/ˈkɪtʃɪn/", "meaning": "厨房", "syllables": 2 },
+                { "word": "bathroom", "phonetic": "/ˈbɑːθrʊm/", "meaning": "浴室", "syllables": 2 },
+                { "word": "phone", "phonetic": "/fəʊn/", "meaning": "电话" },
+                { "word": "table", "phonetic": "/ˈteɪbl/", "meaning": "桌子", "syllables": 2 },
+                { "word": "bed", "phonetic": "/bed/", "meaning": "床" },
+                { "word": "sofa", "phonetic": "/ˈsəʊfə/", "meaning": "沙发", "syllables": 2 },
+                { "word": "fridge", "phonetic": "/frɪdʒ/", "meaning": "冰箱" }
+              ]
+            },
+            {
+              "name": "Unit 5 Dinner's ready",
+              "words": [
+                { "word": "beef", "phonetic": "/biːf/", "meaning": "牛肉" },
+                { "word": "chicken", "phonetic": "/ˈtʃɪkɪn/", "meaning": "鸡肉", "syllables": 2 },
+                { "word": "noodles", "phonetic": "/ˈnuːdlz/", "meaning": "面条", "syllables": 2 },
+                { "word": "soup", "phonetic": "/suːp/", "meaning": "汤" },
+                { "word": "vegetable", "phonetic": "/ˈvedʒtəbl/", "meaning": "蔬菜", "syllables": 3 },
+                { "word": "chopsticks", "phonetic": "/ˈtʃɒpstɪks/", "meaning": "筷子", "syllables": 2 },
+                { "word": "bowl", "phonetic": "/bəʊl/", "meaning": "碗" },
+                { "word": "fork", "phonetic": "/fɔːk/", "meaning": "叉子" },
+                { "word": "knife", "phonetic": "/naɪf/", "meaning": "刀" },
+                { "word": "spoon", "phonetic": "/spuːn/", "meaning": "勺子" },
+                { "word": "dinner", "phonetic": "/ˈdɪnə(r)/", "meaning": "晚餐", "syllables": 2 },
+                { "word": "ready", "phonetic": "/ˈredi/", "meaning": "准备好的", "syllables": 2 }
+              ]
+            },
+            {
+              "name": "Unit 6 Meet my family!",
+              "words": [
+                { "word": "parents", "phonetic": "/ˈpeərənts/", "meaning": "父母", "syllables": 2 },
+                { "word": "uncle", "phonetic": "/ˈʌŋkl/", "meaning": "叔叔", "syllables": 2 },
+                { "word": "aunt", "phonetic": "/ɑːnt/", "meaning": "姑姑；阿姨" },
+                { "word": "cousin", "phonetic": "/ˈkʌzn/", "meaning": "堂（表）兄弟姊妹", "syllables": 2 },
+                { "word": "baby brother", "phonetic": "/ˈbeɪbi ˈbrʌðə(r)/", "meaning": "小弟弟", "syllables": 4 },
+                { "word": "people", "phonetic": "/ˈpiːpl/", "meaning": "人们", "syllables": 2 },
+                { "word": "driver", "phonetic": "/ˈdraɪvə(r)/", "meaning": "司机", "syllables": 2 },
+                { "word": "doctor", "phonetic": "/ˈdɒktə(r)/", "meaning": "医生", "syllables": 2 },
+                { "word": "farmer", "phonetic": "/ˈfɑːmə(r)/", "meaning": "农民", "syllables": 2 },
+                { "word": "nurse", "phonetic": "/nɜːs/", "meaning": "护士" },
+                { "word": "football player", "phonetic": "/ˈfʊtbɔːl ˈpleɪə(r)/", "meaning": "足球运动员", "syllables": 4 }
+              ]
+            }
           ]
         },
         "四年级下册": {
           "grade": "四年级",
           "term": "下册",
           "units": [
-            { "name": "Unit 1 My school", "words": [] },
-            { "name": "Unit 2 What time is it?", "words": [] },
-            { "name": "Unit 3 Weather", "words": [] },
-            { "name": "Unit 4 At the farm", "words": [] },
-            { "name": "Unit 5 My clothes", "words": [] },
-            { "name": "Unit 6 Shopping", "words": [] }
+            {
+              "name": "Unit 1 My school",
+              "words": [
+                { "word": "playground", "phonetic": "/ˈpleɪɡraʊnd/", "meaning": "操场", "syllables": 2 },
+                { "word": "garden", "phonetic": "/ˈɡɑːdn/", "meaning": "花园", "syllables": 2 },
+                { "word": "library", "phonetic": "/ˈlaɪbrəri/", "meaning": "图书馆", "syllables": 3 },
+                { "word": "canteen", "phonetic": "/kænˈtiːn/", "meaning": "食堂", "syllables": 2 },
+                { "word": "art room", "phonetic": "/ɑːt rʊm/", "meaning": "美术教室", "syllables": 2 },
+                { "word": "computer room", "phonetic": "/kəmˈpjuːtə rʊm/", "meaning": "计算机房", "syllables": 4 },
+                { "word": "music room", "phonetic": "/ˈmjuːzɪk rʊm/", "meaning": "音乐教室", "syllables": 3 },
+                { "word": "gym", "phonetic": "/dʒɪm/", "meaning": "体育馆" },
+                { "word": "teachers' office", "phonetic": "/ˈtiːtʃəz ˈɒfɪs/", "meaning": "教师办公室", "syllables": 4 },
+                { "word": "first floor", "phonetic": "/fɜːst flɔː(r)/", "meaning": "一楼", "syllables": 2 },
+                { "word": "second floor", "phonetic": "/ˈsekənd flɔː(r)/", "meaning": "二楼", "syllables": 3 },
+                { "word": "next to", "phonetic": "/nekst tuː/", "meaning": "紧邻", "syllables": 2 },
+                { "word": "homework", "phonetic": "/ˈhəʊmwɜːk/", "meaning": "作业", "syllables": 2 }
+              ]
+            },
+            {
+              "name": "Unit 2 What time is it?",
+              "words": [
+                { "word": "breakfast", "phonetic": "/ˈbrekfəst/", "meaning": "早餐", "syllables": 2 },
+                { "word": "lunch", "phonetic": "/lʌntʃ/", "meaning": "午餐" },
+                { "word": "English class", "phonetic": "/ˈɪŋɡlɪʃ klɑːs/", "meaning": "英语课", "syllables": 3 },
+                { "word": "music class", "phonetic": "/ˈmjuːzɪk klɑːs/", "meaning": "音乐课", "syllables": 3 },
+                { "word": "PE class", "phonetic": "/ˌpiː ˈiː klɑːs/", "meaning": "体育课", "syllables": 3 },
+                { "word": "get up", "phonetic": "/ɡet ʌp/", "meaning": "起床", "syllables": 2 },
+                { "word": "go to school", "phonetic": "/ɡəʊ tə skuːl/", "meaning": "去上学", "syllables": 3 },
+                { "word": "go home", "phonetic": "/ɡəʊ həʊm/", "meaning": "回家", "syllables": 2 },
+                { "word": "go to bed", "phonetic": "/ɡəʊ tə bed/", "meaning": "上床睡觉", "syllables": 3 },
+                { "word": "hurry up", "phonetic": "/ˈhʌri ʌp/", "meaning": "快点", "syllables": 3 },
+                { "word": "o'clock", "phonetic": "/əˈklɒk/", "meaning": "……点钟", "syllables": 2 },
+                { "word": "class", "phonetic": "/klɑːs/", "meaning": "课" }
+              ]
+            },
+            {
+              "name": "Unit 3 Weather",
+              "words": [
+                { "word": "cold", "phonetic": "/kəʊld/", "meaning": "寒冷的" },
+                { "word": "cool", "phonetic": "/kuːl/", "meaning": "凉爽的" },
+                { "word": "warm", "phonetic": "/wɔːm/", "meaning": "温暖的" },
+                { "word": "hot", "phonetic": "/hɒt/", "meaning": "炎热的" },
+                { "word": "sunny", "phonetic": "/ˈsʌni/", "meaning": "晴朗的", "syllables": 2 },
+                { "word": "rainy", "phonetic": "/ˈreɪni/", "meaning": "下雨的", "syllables": 2 },
+                { "word": "snowy", "phonetic": "/ˈsnəʊi/", "meaning": "下雪的", "syllables": 2 },
+                { "word": "windy", "phonetic": "/ˈwɪndi/", "meaning": "有风的", "syllables": 2 },
+                { "word": "cloudy", "phonetic": "/ˈklaʊdi/", "meaning": "多云的", "syllables": 2 },
+                { "word": "weather", "phonetic": "/ˈweðə(r)/", "meaning": "天气", "syllables": 2 },
+                { "word": "degree", "phonetic": "/dɪˈɡriː/", "meaning": "度", "syllables": 2 },
+                { "word": "outside", "phonetic": "/ˌaʊtˈsaɪd/", "meaning": "在外面", "syllables": 2 },
+                { "word": "be careful", "phonetic": "/bi ˈkeəfl/", "meaning": "小心", "syllables": 3 }
+              ]
+            },
+            {
+              "name": "Unit 4 At the farm",
+              "words": [
+                { "word": "tomato", "phonetic": "/təˈmɑːtəʊ/", "meaning": "西红柿", "syllables": 3 },
+                { "word": "potato", "phonetic": "/pəˈteɪtəʊ/", "meaning": "土豆", "syllables": 3 },
+                { "word": "green beans", "phonetic": "/ɡriːn biːnz/", "meaning": "青豆", "syllables": 2 },
+                { "word": "carrot", "phonetic": "/ˈkærət/", "meaning": "胡萝卜", "syllables": 2 },
+                { "word": "farm", "phonetic": "/fɑːm/", "meaning": "农场" },
+                { "word": "horse", "phonetic": "/hɔːs/", "meaning": "马" },
+                { "word": "sheep", "phonetic": "/ʃiːp/", "meaning": "绵羊" },
+                { "word": "hen", "phonetic": "/hen/", "meaning": "母鸡" },
+                { "word": "cow", "phonetic": "/kaʊ/", "meaning": "奶牛" },
+                { "word": "goat", "phonetic": "/ɡəʊt/", "meaning": "山羊" },
+                { "word": "lamb", "phonetic": "/læm/", "meaning": "羊羔" },
+                { "word": "animal", "phonetic": "/ˈænɪməl/", "meaning": "动物", "syllables": 3 },
+                { "word": "those", "phonetic": "/ðəʊz/", "meaning": "那些" }
+              ]
+            },
+            {
+              "name": "Unit 5 My clothes",
+              "words": [
+                { "word": "clothes", "phonetic": "/kləʊðz/", "meaning": "衣服" },
+                { "word": "dress", "phonetic": "/dres/", "meaning": "连衣裙" },
+                { "word": "skirt", "phonetic": "/skɜːt/", "meaning": "裙子" },
+                { "word": "T-shirt", "phonetic": "/ˈtiː ʃɜːt/", "meaning": "T恤衫", "syllables": 2 },
+                { "word": "jacket", "phonetic": "/ˈdʒækɪt/", "meaning": "夹克", "syllables": 2 },
+                { "word": "sweater", "phonetic": "/ˈswetə(r)/", "meaning": "毛衣", "syllables": 2 },
+                { "word": "coat", "phonetic": "/kəʊt/", "meaning": "外套" },
+                { "word": "shorts", "phonetic": "/ʃɔːts/", "meaning": "短裤" },
+                { "word": "socks", "phonetic": "/sɒks/", "meaning": "袜子" },
+                { "word": "shoes", "phonetic": "/ʃuːz/", "meaning": "鞋" },
+                { "word": "pants", "phonetic": "/pænts/", "meaning": "裤子" },
+                { "word": "wear", "phonetic": "/weə(r)/", "meaning": "穿；戴" }
+              ]
+            },
+            {
+              "name": "Unit 6 Shopping",
+              "words": [
+                { "word": "gloves", "phonetic": "/ɡlʌvz/", "meaning": "手套" },
+                { "word": "scarf", "phonetic": "/skɑːf/", "meaning": "围巾" },
+                { "word": "sunglasses", "phonetic": "/ˈsʌnɡlɑːsɪz/", "meaning": "太阳镜", "syllables": 3 },
+                { "word": "umbrella", "phonetic": "/ʌmˈbrelə/", "meaning": "雨伞", "syllables": 3 },
+                { "word": "sale", "phonetic": "/seɪl/", "meaning": "出售" },
+                { "word": "try on", "phonetic": "/traɪ ɒn/", "meaning": "试穿", "syllables": 2 },
+                { "word": "size", "phonetic": "/saɪz/", "meaning": "尺码" },
+                { "word": "expensive", "phonetic": "/ɪkˈspensɪv/", "meaning": "昂贵的", "syllables": 3 },
+                { "word": "cheap", "phonetic": "/tʃiːp/", "meaning": "便宜的" },
+                { "word": "just right", "phonetic": "/dʒʌst raɪt/", "meaning": "正合适", "syllables": 2 },
+                { "word": "how much", "phonetic": "/haʊ mʌtʃ/", "meaning": "多少钱", "syllables": 2 }
+              ]
+            }
           ]
         }
       }
@@ -168,22 +468,188 @@
                 { "word": "read books", "phonetic": "/riːd bʊks/", "meaning": "读书" }
               ]
             },
-            { "name": "Unit 3 What would you like?", "words": [] },
-            { "name": "Unit 4 What can you do?", "words": [] },
-            { "name": "Unit 5 There is a big bed", "words": [] },
-            { "name": "Unit 6 In a nature park", "words": [] }
+            {
+              "name": "Unit 3 What would you like?",
+              "words": [
+                { "word": "sandwich", "phonetic": "/ˈsænwɪdʒ/", "meaning": "三明治", "syllables": 2 },
+                { "word": "salad", "phonetic": "/ˈsæləd/", "meaning": "沙拉", "syllables": 2 },
+                { "word": "ice cream", "phonetic": "/ˈaɪs kriːm/", "meaning": "冰淇淋", "syllables": 2 },
+                { "word": "tea", "phonetic": "/tiː/", "meaning": "茶" },
+                { "word": "fresh", "phonetic": "/freʃ/", "meaning": "新鲜的" },
+                { "word": "healthy", "phonetic": "/ˈhelθi/", "meaning": "健康的", "syllables": 2 },
+                { "word": "delicious", "phonetic": "/dɪˈlɪʃəs/", "meaning": "美味的", "syllables": 3 },
+                { "word": "sweet", "phonetic": "/swiːt/", "meaning": "甜的" },
+                { "word": "drink", "phonetic": "/drɪŋk/", "meaning": "饮料" },
+                { "word": "thirsty", "phonetic": "/ˈθɜːsti/", "meaning": "口渴的", "syllables": 2 },
+                { "word": "favourite", "phonetic": "/ˈfeɪvərɪt/", "meaning": "最喜欢的", "syllables": 3 },
+                { "word": "food", "phonetic": "/fuːd/", "meaning": "食物" }
+              ]
+            },
+            {
+              "name": "Unit 4 What can you do?",
+              "words": [
+                { "word": "sing", "phonetic": "/sɪŋ/", "meaning": "唱歌" },
+                { "word": "song", "phonetic": "/sɒŋ/", "meaning": "歌曲" },
+                { "word": "dance", "phonetic": "/dɑːns/", "meaning": "跳舞" },
+                { "word": "cook", "phonetic": "/kʊk/", "meaning": "烹饪" },
+                { "word": "swim", "phonetic": "/swɪm/", "meaning": "游泳" },
+                { "word": "draw cartoons", "phonetic": "/drɔː kɑːˈtuːnz/", "meaning": "画漫画", "syllables": 3 },
+                { "word": "do kung fu", "phonetic": "/duː ˌkʌŋ ˈfuː/", "meaning": "练武术", "syllables": 3 },
+                { "word": "play the pipa", "phonetic": "/pleɪ ðə ˈpiːpɑː/", "meaning": "弹琵琶", "syllables": 4 },
+                { "word": "speak English", "phonetic": "/spiːk ˈɪŋɡlɪʃ/", "meaning": "说英语", "syllables": 3 },
+                { "word": "play basketball", "phonetic": "/pleɪ ˈbɑːskɪtbɔːl/", "meaning": "打篮球", "syllables": 4 },
+                { "word": "play ping-pong", "phonetic": "/pleɪ ˈpɪŋ pɒŋ/", "meaning": "打乒乓球", "syllables": 3 }
+              ]
+            },
+            {
+              "name": "Unit 5 There is a big bed",
+              "words": [
+                { "word": "clock", "phonetic": "/klɒk/", "meaning": "时钟" },
+                { "word": "plant", "phonetic": "/plɑːnt/", "meaning": "植物" },
+                { "word": "bike", "phonetic": "/baɪk/", "meaning": "自行车" },
+                { "word": "photo", "phonetic": "/ˈfəʊtəʊ/", "meaning": "照片", "syllables": 2 },
+                { "word": "water bottle", "phonetic": "/ˈwɔːtə ˈbɒtl/", "meaning": "水瓶", "syllables": 4 },
+                { "word": "front", "phonetic": "/frʌnt/", "meaning": "前面" },
+                { "word": "in front of", "phonetic": "/ɪn frʌnt əv/", "meaning": "在……前面", "syllables": 3 },
+                { "word": "between", "phonetic": "/bɪˈtwiːn/", "meaning": "在……之间", "syllables": 2 },
+                { "word": "above", "phonetic": "/əˈbʌv/", "meaning": "在……上方", "syllables": 2 },
+                { "word": "beside", "phonetic": "/bɪˈsaɪd/", "meaning": "在……旁边", "syllables": 2 },
+                { "word": "behind", "phonetic": "/bɪˈhaɪnd/", "meaning": "在……后面", "syllables": 2 },
+                { "word": "house", "phonetic": "/haʊs/", "meaning": "房子" },
+                { "word": "dirty", "phonetic": "/ˈdɜːti/", "meaning": "脏的", "syllables": 2 }
+              ]
+            },
+            {
+              "name": "Unit 6 In a nature park",
+              "words": [
+                { "word": "forest", "phonetic": "/ˈfɒrɪst/", "meaning": "森林", "syllables": 2 },
+                { "word": "river", "phonetic": "/ˈrɪvə(r)/", "meaning": "河流", "syllables": 2 },
+                { "word": "lake", "phonetic": "/leɪk/", "meaning": "湖泊" },
+                { "word": "mountain", "phonetic": "/ˈmaʊntən/", "meaning": "山", "syllables": 2 },
+                { "word": "hill", "phonetic": "/hɪl/", "meaning": "小山" },
+                { "word": "tree", "phonetic": "/triː/", "meaning": "树" },
+                { "word": "bridge", "phonetic": "/brɪdʒ/", "meaning": "桥" },
+                { "word": "building", "phonetic": "/ˈbɪldɪŋ/", "meaning": "建筑物", "syllables": 2 },
+                { "word": "village", "phonetic": "/ˈvɪlɪdʒ/", "meaning": "村庄", "syllables": 2 },
+                { "word": "sky", "phonetic": "/skaɪ/", "meaning": "天空" },
+                { "word": "cloud", "phonetic": "/klaʊd/", "meaning": "云" },
+                { "word": "flower", "phonetic": "/ˈflaʊə(r)/", "meaning": "花", "syllables": 2 },
+                { "word": "grass", "phonetic": "/ɡrɑːs/", "meaning": "草" }
+              ]
+            }
           ]
         },
         "五年级下册": {
           "grade": "五年级",
           "term": "下册",
           "units": [
-            { "name": "Unit 1 My day", "words": [] },
-            { "name": "Unit 2 My favourite season", "words": [] },
-            { "name": "Unit 3 My school calendar", "words": [] },
-            { "name": "Unit 4 When is Easter?", "words": [] },
-            { "name": "Unit 5 Whose dog is it?", "words": [] },
-            { "name": "Unit 6 Work quietly!", "words": [] }
+            {
+              "name": "Unit 1 My day",
+              "words": [
+                { "word": "when", "phonetic": "/wen/", "meaning": "什么时候" },
+                { "word": "evening", "phonetic": "/ˈiːvnɪŋ/", "meaning": "傍晚", "syllables": 2 },
+                { "word": "play sports", "phonetic": "/pleɪ spɔːts/", "meaning": "进行体育运动", "syllables": 2 },
+                { "word": "go shopping", "phonetic": "/ɡəʊ ˈʃɒpɪŋ/", "meaning": "去购物", "syllables": 3 },
+                { "word": "clean my room", "phonetic": "/kliːn maɪ ruːm/", "meaning": "打扫我的房间", "syllables": 3 },
+                { "word": "take a dancing class", "phonetic": "/teɪk ə ˈdɑːnsɪŋ klɑːs/", "meaning": "上舞蹈课", "syllables": 5 },
+                { "word": "walk", "phonetic": "/wɔːk/", "meaning": "散步" },
+                { "word": "sometimes", "phonetic": "/ˈsʌmtaɪmz/", "meaning": "有时", "syllables": 2 },
+                { "word": "start", "phonetic": "/stɑːt/", "meaning": "开始" },
+                { "word": "usually", "phonetic": "/ˈjuːʒuəli/", "meaning": "通常", "syllables": 3 },
+                { "word": "always", "phonetic": "/ˈɔːlweɪz/", "meaning": "总是", "syllables": 2 },
+                { "word": "finish", "phonetic": "/ˈfɪnɪʃ/", "meaning": "完成", "syllables": 2 }
+              ]
+            },
+            {
+              "name": "Unit 2 My favourite season",
+              "words": [
+                { "word": "season", "phonetic": "/ˈsiːzn/", "meaning": "季节", "syllables": 2 },
+                { "word": "spring", "phonetic": "/sprɪŋ/", "meaning": "春天" },
+                { "word": "summer", "phonetic": "/ˈsʌmə(r)/", "meaning": "夏天", "syllables": 2 },
+                { "word": "autumn", "phonetic": "/ˈɔːtəm/", "meaning": "秋天", "syllables": 2 },
+                { "word": "winter", "phonetic": "/ˈwɪntə(r)/", "meaning": "冬天", "syllables": 2 },
+                { "word": "picnic", "phonetic": "/ˈpɪknɪk/", "meaning": "野餐", "syllables": 2 },
+                { "word": "pick apples", "phonetic": "/pɪk ˈæplz/", "meaning": "摘苹果", "syllables": 3 },
+                { "word": "snowman", "phonetic": "/ˈsnəʊmæn/", "meaning": "雪人", "syllables": 2 },
+                { "word": "make a snowman", "phonetic": "/meɪk ə ˈsnəʊmæn/", "meaning": "堆雪人", "syllables": 4 },
+                { "word": "go swimming", "phonetic": "/ɡəʊ ˈswɪmɪŋ/", "meaning": "去游泳", "syllables": 3 },
+                { "word": "which", "phonetic": "/wɪtʃ/", "meaning": "哪一个" },
+                { "word": "best", "phonetic": "/best/", "meaning": "最；极" },
+                { "word": "because", "phonetic": "/bɪˈkɒz/", "meaning": "因为", "syllables": 2 }
+              ]
+            },
+            {
+              "name": "Unit 3 My school calendar",
+              "words": [
+                { "word": "January", "phonetic": "/ˈdʒænjuəri/", "meaning": "一月", "syllables": 3 },
+                { "word": "February", "phonetic": "/ˈfebruəri/", "meaning": "二月", "syllables": 3 },
+                { "word": "March", "phonetic": "/mɑːtʃ/", "meaning": "三月" },
+                { "word": "April", "phonetic": "/ˈeɪprəl/", "meaning": "四月", "syllables": 2 },
+                { "word": "May", "phonetic": "/meɪ/", "meaning": "五月" },
+                { "word": "June", "phonetic": "/dʒuːn/", "meaning": "六月" },
+                { "word": "July", "phonetic": "/dʒuˈlaɪ/", "meaning": "七月", "syllables": 2 },
+                { "word": "August", "phonetic": "/ˈɔːɡəst/", "meaning": "八月", "syllables": 2 },
+                { "word": "September", "phonetic": "/sepˈtembə(r)/", "meaning": "九月", "syllables": 3 },
+                { "word": "October", "phonetic": "/ɒkˈtəʊbə(r)/", "meaning": "十月", "syllables": 3 },
+                { "word": "November", "phonetic": "/nəʊˈvembə(r)/", "meaning": "十一月", "syllables": 4 },
+                { "word": "December", "phonetic": "/dɪˈsembə(r)/", "meaning": "十二月", "syllables": 3 },
+                { "word": "sports meet", "phonetic": "/spɔːts miːt/", "meaning": "运动会", "syllables": 2 },
+                { "word": "New Year's Day", "phonetic": "/ˌnjuː jɪəz ˈdeɪ/", "meaning": "元旦", "syllables": 3 }
+              ]
+            },
+            {
+              "name": "Unit 4 When is Easter?",
+              "words": [
+                { "word": "Easter", "phonetic": "/ˈiːstə(r)/", "meaning": "复活节", "syllables": 2 },
+                { "word": "April Fool's Day", "phonetic": "/ˈeɪprəl fuːlz deɪ/", "meaning": "愚人节", "syllables": 4 },
+                { "word": "date", "phonetic": "/deɪt/", "meaning": "日期" },
+                { "word": "first", "phonetic": "/fɜːst/", "meaning": "第一" },
+                { "word": "second", "phonetic": "/ˈsekənd/", "meaning": "第二", "syllables": 2 },
+                { "word": "third", "phonetic": "/θɜːd/", "meaning": "第三" },
+                { "word": "fourth", "phonetic": "/fɔːθ/", "meaning": "第四" },
+                { "word": "fifth", "phonetic": "/fɪfθ/", "meaning": "第五" },
+                { "word": "twelfth", "phonetic": "/twelfθ/", "meaning": "第十二" },
+                { "word": "twentieth", "phonetic": "/ˈtwentiəθ/", "meaning": "第二十", "syllables": 3 },
+                { "word": "twenty-first", "phonetic": "/ˌtwenti ˈfɜːst/", "meaning": "第二十一", "syllables": 3 },
+                { "word": "thirtieth", "phonetic": "/ˈθɜːtiəθ/", "meaning": "第三十", "syllables": 3 },
+                { "word": "special", "phonetic": "/ˈspeʃl/", "meaning": "特别的", "syllables": 2 }
+              ]
+            },
+            {
+              "name": "Unit 5 Whose dog is it?",
+              "words": [
+                { "word": "mine", "phonetic": "/maɪn/", "meaning": "我的" },
+                { "word": "yours", "phonetic": "/jɔːz/", "meaning": "你的" },
+                { "word": "hers", "phonetic": "/hɜːz/", "meaning": "她的" },
+                { "word": "ours", "phonetic": "/aʊəz/", "meaning": "我们的" },
+                { "word": "theirs", "phonetic": "/ðeəz/", "meaning": "他们的" },
+                { "word": "whose", "phonetic": "/huːz/", "meaning": "谁的" },
+                { "word": "playing", "phonetic": "/ˈpleɪɪŋ/", "meaning": "玩耍", "syllables": 2 },
+                { "word": "eating", "phonetic": "/ˈiːtɪŋ/", "meaning": "吃", "syllables": 2 },
+                { "word": "drinking", "phonetic": "/ˈdrɪŋkɪŋ/", "meaning": "喝", "syllables": 2 },
+                { "word": "sleeping", "phonetic": "/ˈsliːpɪŋ/", "meaning": "睡觉", "syllables": 2 },
+                { "word": "jumping", "phonetic": "/ˈdʒʌmpɪŋ/", "meaning": "跳", "syllables": 2 },
+                { "word": "running", "phonetic": "/ˈrʌnɪŋ/", "meaning": "跑", "syllables": 2 },
+                { "word": "walking", "phonetic": "/ˈwɔːkɪŋ/", "meaning": "走", "syllables": 2 }
+              ]
+            },
+            {
+              "name": "Unit 6 Work quietly!",
+              "words": [
+                { "word": "right", "phonetic": "/raɪt/", "meaning": "右边" },
+                { "word": "left", "phonetic": "/left/", "meaning": "左边" },
+                { "word": "quietly", "phonetic": "/ˈkwaɪətli/", "meaning": "安静地", "syllables": 3 },
+                { "word": "keep to the right", "phonetic": "/kiːp tə ðə raɪt/", "meaning": "靠右", "syllables": 4 },
+                { "word": "keep to the left", "phonetic": "/kiːp tə ðə left/", "meaning": "靠左", "syllables": 4 },
+                { "word": "keep quiet", "phonetic": "/kiːp ˈkwaɪət/", "meaning": "保持安静", "syllables": 3 },
+                { "word": "talk quietly", "phonetic": "/tɔːk ˈkwaɪətli/", "meaning": "小声说话", "syllables": 4 },
+                { "word": "work quietly", "phonetic": "/wɜːk ˈkwaɪətli/", "meaning": "安静地工作", "syllables": 4 },
+                { "word": "take turns", "phonetic": "/teɪk tɜːnz/", "meaning": "按顺序来", "syllables": 2 },
+                { "word": "turn", "phonetic": "/tɜːn/", "meaning": "顺序；转动" },
+                { "word": "ground", "phonetic": "/ɡraʊnd/", "meaning": "地面" },
+                { "word": "then", "phonetic": "/ðen/", "meaning": "然后" }
+              ]
+            }
           ]
         }
       }
