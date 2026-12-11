@@ -3,15 +3,15 @@
 ## 状态
 
 - **完成**（M1 素材线 / M2 卡片排版 / M3 工作台参数 / M4 验收截图与并排图）
-- 代码提交：`78cbd7f`（在 `3404d1a` 基础上修正中文提示量与单格证据）
+- 代码提交：`3404d1a` + `78cbd7f`；报告提交 `bde2d92`（最终 HEAD 见 worker_done，分支未 push）
 - 合并前置：本分支已按协调员指示本地 `git merge zhoulinan/w003-p1`（`3e93c35`），p1 分支未改动、未 push。
 
 ## Worktree
 
 - 路径：`C:\workspace\worktrees\wb-workbench\wb-workbench\w003r-visual`
-- 分支：`zhoulinan/w003r-visual`（基于 main，未 push）
+- 分支：`zhoulinan/w003r-visual`（基于 main，无 upstream、未 push）
 - 基线提交：main `38f20b2` + p1 `7746ab3`（本地 merge）
-- HEAD：`78cbd7f`
+- 代码 HEAD：`78cbd7f`（报告提交后分支 HEAD 再 +1 个 docs 提交）
 
 ## 修改文件
 
@@ -55,6 +55,7 @@ node tools/shoot.mjs    # 8 张定帧 + 2 张并排 + 离线导出
 - `npm run build`：成功，退出码 0（仅有 chunk >500KB 的提示）。
 - `node tools/shoot.mjs`：8 张必需定帧 + 4 张附加帧（离线导出/霓虹/星空/自定义参数）+ 2 张并排图；**Console / pageerror / 网络错误均为 0**。
 - 离线导出：`file://` 打开导出 HTML，舞台背景、卡片、词条、控制按钮正常，无外部请求。
+- 导出特效浓度端到端：同一课件分别导出 `effects=0` 与 `effects=100`，`file://` 打开均零 pageerror；两帧像素平均差 0.39、最大差 501（fx 层按浓度叠加，0 时无光束/纸屑）。
 
 ### 量值实测（1920×1080，`02-fullscreen-idle.png` / `07-double.png` / `08-single.png` 像素测量）
 
@@ -89,7 +90,7 @@ node tools/shoot.mjs    # 8 张定帧 + 2 张并排 + 离线导出
 
 1. **规格量与 owner 修正冲突**：`W-003r-visual-rebuild.md` 仍写中文 8–10%、线宽默认 10px；本轮按 owner 最新明确指示执行 **中文 5–6%**、**默认线宽 6px（可调 4–16）**。规格表未改（非本轮授权文档），验证时请以 owner 口头修正为准。
 2. **播放画面参考帧缺失**：仓库内 `W-003-P2-verify-reference-demo.png` 是原站空状态（0/0）。并排图改用 `W-003-P2-verify-reference-workbench.png` 的预览区（原站标题页）对照舞台/词条/控件；卡片区对照依据 `W-003-reference-teardown.md` 的实测表，而非同状态参考图。
-3. **Playwright Chromium**：`playwright` 已安装；bundled Chromium 多次下载超时（当前无本地浏览器），`tools/shoot.mjs` 自动回退系统 Chrome 158（`channel:'chrome'`）。如需完全离线 CI，建议后续单独完成 Chromium 安装。
+3. **Playwright Chromium**：`playwright` 已安装；bundled Chromium 两次安装（10 分钟窗口）均超时，已停止后台任务并清理 `ms-playwright/__dirlock`，当前无本地浏览器。`tools/shoot.mjs` 自动回退系统 Chrome 158（`channel:'chrome'`）。如需完全离线 CI，建议后续单独完成 Chromium 安装。
 4. **截图状态为确定性合成帧**：无头 Chrome 无 TTS 声音，`03–08` 通过 `window.__wbDebug.snapshot()` 注入与 Player 相同的 frame 字段；播放时序/倒计时/拍数逻辑未改，仍由 p1 的 76 条 player 测试覆盖。
 5. **六个主题保留**：3 套舞台主题 + 3 套程序化主题（海浪/霓虹网格/点阵），以兼容既有主题测试与导出；`ink-mono` 已更名为 `starry-mono`（旧导出文件若存旧 id 会回落到首主题）。
 6. **导出体积**：当前舞台主题导出约 825KB（含两张背景板 data URI + 字体 + 运行时），单文件离线可用；非舞台背景不再内联舞台图。
