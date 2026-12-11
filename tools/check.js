@@ -2,6 +2,7 @@
 // W 项目检查脚本：结构 + 语法体检
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const root = path.resolve(__dirname, '..');
 const issues = [];
 const needDirs = ['docs/specs', 'docs/reviews', 'src', 'tests', 'tools', 'public/data/vocab_banks', '.shared/cache', '.shared/knowledge', '.local'];
@@ -17,8 +18,12 @@ function walk(dir) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) walk(p);
     else if (e.name.endsWith('.js')) {
-      try { new Function(fs.readFileSync(p, 'utf8')); }
-      catch (err) { /* module syntax is fine; only report real parse errors except import/export */ }
+      try {
+        execFileSync(process.execPath, ['--check', p], { stdio: 'pipe' });
+      } catch (err) {
+        const msg = err.stderr ? err.stderr.toString().trim() : err.message;
+        issues.push(`syntax error in ${path.relative(root, p)}: ${msg.split('\n')[0]}`);
+      }
     }
   }
 }
