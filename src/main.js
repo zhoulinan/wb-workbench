@@ -822,7 +822,7 @@ $('#btnBgClear').addEventListener('click', () => {
 function updateBpmInfo() {
   const tl = scheduleBeats(state.entries, { bpm: state.bpm, loopCount: state.loopCount });
   lastSchedule = tl;
-  const withCountdown = tl.totalBeats + tl.entries.length * COUNTDOWN_BEATS;
+  const withCountdown = tl.totalBeats + COUNTDOWN_BEATS; // 倒计时只在整段开始时一次
   $('#bpmInfo').textContent = `${state.bpm} BPM · 每拍 ${tl.beatSec.toFixed(2)}s · 总 ${withCountdown} 拍（含倒计时）`;
 }
 updateBpmInfo();

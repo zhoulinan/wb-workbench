@@ -126,12 +126,12 @@ console.log('[countdown + audio-driven clock]');
   ok(frames.filter(f => f.phase === 'follow').length === 0, '跟读音频开始前无跟读帧');
   uFollow.onstart();
   uFollow.onend();
-  step(player); // 跟读第 2 拍（音频已结束 → 拍走完进入下一条目）
-  eq(frames[frames.length - 1].phase, 'countdown', 'cat 全场结束 → banana 倒计时');
-  eq(frames[frames.length - 1].currentIndex, 1, '进入第 2 条目');
+  step(player); // 跟读第 2 拍（音频已结束 → 拍走完进入下一条目领读，无倒计时帧）
+  eq(player._entryIdx, 1, '进入第 2 条目');
+  eq(player._phase, 'lead', 'banana 直接进入领读（无倒计时）');
+  ok(!frames.some(f => f.phase === 'countdown' && f.currentIndex === 1), '词与词之间无倒计时帧');
 
-  // banana：倒计时 → 领读 4 拍（音频在拍内结束）→ 跟读 4 拍 → 结束
-  for (let b = 0; b < COUNTDOWN_BEATS; b++) step(player);
+  // banana：领读 4 拍（音频在拍内结束）→ 跟读 4 拍 → 结束（无倒计时）
   const uLead2 = lastUtterance();
   uLead2.onstart();
   uLead2.onend();
@@ -174,7 +174,7 @@ console.log('[audio longer than beats: stretch <= 1.5x]');
   step(player);
   ok(frames[frames.length - 1].currentIndex === 0, '跟读等待期间画面不进下一词');
   uFollow.onend();
-  eq(frames[frames.length - 1].currentIndex, 1, 'onend 后进入 banana');
+  eq(player._entryIdx, 1, 'onend 后进入 banana');
   player.stop();
 }
 
@@ -189,13 +189,14 @@ console.log('[follow toggle semantics]');
   a.player.build();
   a.player.play();
   // 逐条目驱动（音频都在拍内结束：onend 在倒数第 2 拍）
+  // 倒计时只在整段开始一次（首个条目前）
+  for (let b = 0; b < COUNTDOWN_BEATS; b++) step(a.player);
   const drive = (player, leadBeats, followBeats) => {
     // 音频在拍内结束（onstart 后立刻 onend）→ 不拉伸；逐拍驱动到本场结束
-    for (let b = 0; b < COUNTDOWN_BEATS; b++) step(player);
     const ul = lastUtterance();
     ul.onstart();
     ul.onend();
-    for (let b = 1; b < leadBeats; b++) step(player); // 领读 2..n（末拍触发进入跟读）
+    for (let b = 1; b < leadBeats; b++) step(player); // 领读 2..n（末拍触发进入跟读/下一词）
     if (player.followEnabled) {
       const uf = lastUtterance();
       uf.onstart();
@@ -217,6 +218,7 @@ console.log('[follow toggle semantics]');
   b.player._now = () => now;
   b.player.build();
   b.player.play();
+  for (let i = 0; i < COUNTDOWN_BEATS; i++) step(b.player);
   drive(b.player, 2, 2);
   drive(b.player, 4, 4);
   eq(b.player.playing, false, '跟读关：2 条目播完自然结束（时长结构不变）');
@@ -271,11 +273,9 @@ console.log('[live toggle mid-play]');
   player.setFollowEnabled(false);
   step(player);
   uFollow.onend();
-  step(player); // 跟读末拍 → 下一条目倒计时
-  eq(player._phase, 'countdown', '实时关跟读后正常进入下一条目倒计时');
-  const nSpoken = speech.spoken.length;
-  for (let b = 0; b < COUNTDOWN_BEATS; b++) step(player);
-  ok(speech.spoken.length > nSpoken, '领读不受跟读开关影响（banana 领读照常朗读）');
+  step(player); // 跟读末拍 → 直接进入下一条目领读（无倒计时）
+  eq(player._phase, 'lead', '实时关跟读后正常进入下一条目领读');
+  ok(speech.spoken.some(u => u.text === 'banana'), '领读不受跟读开关影响（banana 领读朗读已发起）');
   const uLead2 = lastUtterance();
   uLead2.onstart();
   uLead2.onend();
@@ -326,32 +326,106 @@ console.log('[pause/resume/stop cleanup]');
 }
 
 // ---------- 循环：结束后重开倒计时 ----------
-console.log('[loop countdown]');
+console.log('[loop: no countdown on restart]');
 {
   speech.spoken = [];
-  const { player, frames } = freshPlayer({ loopCount: 2 });
+  const TWO = [{ word: 'cat', syllables: 1 }, { word: 'banana', syllables: 3 }];
+  const { player, frames } = freshPlayer({ words: TWO, loopCount: 2 });
   player._now = () => now;
   player.build();
   player.play();
-  eq(player.timeline.totalBeats, 24, '循环 2 遍静态总拍数 = 24');
-  // 只验证第 2 遍从倒计时重新开始：快速驱动第 1 遍
+  eq(player.timeline.totalBeats, 24, '循环 2 遍静态总拍数 = 24（12 拍 × 2）');
   const finishEntry = (leadBeats, followBeats) => {
-    for (let b = 0; b < COUNTDOWN_BEATS; b++) step(player);
     const ul = lastUtterance();
     ul.onstart();
-    for (let b = 1; b < leadBeats; b++) { step(player); ul.onend(); }
-    step(player);
+    ul.onend();
+    for (let b = 1; b < leadBeats; b++) step(player);
     const uf = lastUtterance();
     uf.onstart();
-    for (let b = 1; b < followBeats; b++) { step(player); uf.onend(); }
-    step(player);
+    uf.onend();
+    for (let b = 1; b < followBeats; b++) step(player);
   };
+  for (let b = 0; b < COUNTDOWN_BEATS; b++) step(player); // 整段开始的唯一倒计时
+  const countdownFrames1 = frames.filter(f => f.phase === 'countdown').length;
+  ok(countdownFrames1 >= COUNTDOWN_BEATS, '第 1 遍开始有倒计时帧');
   finishEntry(2, 2);
   finishEntry(4, 4);
-  const idx1 = frames[frames.length - 1].currentIndex;
-  ok(idx1 === 0 || frames[frames.length - 1].phase === 'countdown', '第 2 遍重新从第 1 条目开始');
+  // 第 2 遍：直接进入第 1 条目领读，无倒计时
+  eq(frames.filter(f => f.phase === 'countdown').length, countdownFrames1, '循环第 2 遍不再倒计时（倒计时帧数不变）');
+  ok(player._phase === 'lead' && player._entryIdx === 2 && player._loop === 1, '第 2 遍从第 1 条目领读直接开始（flat entries 续播，无倒计时）');
+  ok(speech.spoken.length >= 5, '第 2 遍第 1 条目领读朗读已发起（连续播放）');
   player.stop();
 }
+
+// ---------- 倒计时恰好 1 次：N=3 词 1 遍 ----------
+console.log('[countdown exactly once]');
+{
+  speech.spoken = [];
+  const THREE = [{ word: 'cat', syllables: 1 }, { word: 'dog', syllables: 1 }, { word: 'sun', syllables: 1 }];
+  const { player, frames } = freshPlayer({ words: THREE, loopCount: 1 });
+  player._now = () => now;
+  player.build();
+  player.play();
+  const countdownFrames = () => frames.filter(f => f.phase === 'countdown');
+  ok(countdownFrames().length > 0, '整段开始有倒计时');
+  ok(countdownFrames().every(f => f.currentIndex === 0), '倒计时只属于第 1 个词（整段开始）');
+  for (let b = 0; b < COUNTDOWN_BEATS; b++) step(player);
+  const cdCount = countdownFrames().length;
+  eq(cdCount, COUNTDOWN_BEATS + 1, `倒计时事件恰好 1 次（初始帧 + 3 拍 = 4 帧，got ${cdCount}）`);
+  // 第 1 词
+  let ul = lastUtterance();
+  ul.onstart(); ul.onend();
+  for (let b = 1; b < 2; b++) step(player);
+  const uf = lastUtterance();
+  uf.onstart(); uf.onend();
+  step(player);
+  // 第 2 词：开始即领读（无倒计时帧），首帧直接是领读
+  eq(countdownFrames().length, cdCount, '第 2 词前无倒计时');
+  ul = lastUtterance();
+  ul.onstart();
+  const first2 = frames.find(f => f.currentIndex === 1);
+  ok(first2 && first2.phase === 'lead', '第 2 词首帧直接是领读');
+  ul.onend();
+  for (let b = 1; b < 2; b++) step(player);
+  const uf2 = lastUtterance();
+  uf2.onstart(); uf2.onend();
+  step(player);
+  // 第 3 词：开始即领读
+  eq(countdownFrames().length, cdCount, '第 3 词前无倒计时');
+  ul = lastUtterance();
+  ul.onstart();
+  const first3 = frames.find(f => f.currentIndex === 2);
+  ok(first3 && first3.phase === 'lead', '第 3 词首帧直接是领读');
+  ul.onend();
+  for (let b = 1; b < 2; b++) step(player);
+  const uf3 = lastUtterance();
+  uf3.onstart(); uf3.onend();
+  step(player);
+  eq(player.playing, false, '3 词 1 遍自然结束');
+  eq(countdownFrames().length, COUNTDOWN_BEATS + 1, `全程倒计时事件恰好 1 次（got ${countdownFrames().length}）`);
+}
+
+// ---------- 暂停/继续不重新倒计时 ----------
+console.log('[pause/resume: no re-countdown]');
+{
+  speech.spoken = [];
+  const { player, frames } = freshPlayer();
+  player._now = () => now;
+  player.build();
+  player.play();
+  for (let b = 0; b < COUNTDOWN_BEATS; b++) step(player);
+  const cdBefore = frames.filter(f => f.phase === 'countdown').length;
+  const ul = lastUtterance();
+  ul.onstart();
+  step(player);
+  player.pause();
+  player.resume();
+  const cdAfter = frames.filter(f => f.phase === 'countdown').length;
+  eq(cdAfter, cdBefore, '暂停/继续后无新倒计时（倒计时帧数不变）');
+  eq(player._phase, 'lead', '恢复直接回到领读场（不重新倒计时）');
+  player.stop();
+}
+
 
 // 还原全局
 if (hadWindow) globalThis.window = undefined; else delete globalThis.window;

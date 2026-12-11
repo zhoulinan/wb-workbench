@@ -160,3 +160,64 @@ vite v6.4.6，32 modules transformed，✓ built in 743ms
 3. 后续把 UI 自动化脚本改为 UTF-8 文件输入，避免 Windows shell 中文编码失真影响截图文案。
 
 VERDICT: 需修复
+
+## 修复复核（8e7d437）
+
+复核对象：`6131ab8..HEAD` 的单提交 `8e7d437`。只复核上一轮唯一阻断项及回归，不重复全量评审。
+
+### R1. 提交范围
+
+**规格**：仅有 `8e7d437`；diff 只含结束态渲染、`tests/renderer.test.js`、报告/证据；保护文件与 `pep.json` 不变。
+**结论**：通过。
+**证据**：
+
+```text
+git rev-list --count 6131ab8..HEAD → 1
+git log --oneline 6131ab8..HEAD
+8e7d437 W-003 P2 修复轮: 结束态彻底隐藏词卡层与词条 + spy ctx 渲染测试 + verifier 证据入库
+```
+
+`git diff --name-status 6131ab8..HEAD` 包含 `src/render/renderer.js`、`tests/renderer.test.js`、`docs/reviews/W-003-P2-report.md` 及报告/截图。`docs/specs/W-003-visual-parity.md`、`AGENTS.md`、`CLAUDE.md`、`orca.yaml`、`public/data/vocab_banks/人教版PEP（小学）/pep.json`、`package.json`、`package-lock.json`、`vite.config.js` 均无 diff。
+
+### R2. 结束页修复
+
+**规格**：`renderFrame` 在 `endPage` 时不再绘制 cells/word band；截图无词条/卡残影；`Good!`、提示、署名、舞台与彩纸保留。
+**结论**：通过。
+**证据**：`src/render/renderer.js:120`–`src/render/renderer.js:127` 现以 `if (!state.endPage)` 包住 `drawCells()`，并以 `state.showPills !== false && !state.endPage` 约束 `drawWordBand()`；标题、页脚、舞台场景和 `drawEndPage()` 仍保留。`docs/reviews/W-003-P2-fix-end.png` 实拍确认：画布内无纸卡、无 `apple`/词带残影，仅见舞台、`Good!`、读完提示与彩纸；底部署名仍在。
+
+### R3. 导出运行时
+
+**规格**：导出与工作台同一渲染路径，`file://` 结束页同样干净。
+**结论**：通过。
+**证据**：`src/export/assemble.js:149`–`src/export/assemble.js:152` 的 `renderFrameNow()` 仍调用同一个 `renderFrame()`；新导出文件中可直接读到修复后的 `if (!state.endPage) { drawCells(...) }` 与 `&& !state.endPage` 条件。重新导出得到 361,096 字节、0 个 `http(s)://`、4 个 `data:font/woff2;base64`，`file://` 加载后 `document.fonts.status='loaded'`、`document.fonts.check('700 48px Andika')=true`、点击画布进入播放。为复现结束态，对该导出副本注入测试用 `state.endPage`（不改动提交内源码），截图 `docs/reviews/W-003-P2-fix-export-end.png` 显示导出结束页同样没有词条、纸卡或词带残影，`Good!`、提示、署名、舞台与彩纸完整。
+
+### R4. 测试与构建
+
+**规格**：`node tools/check.js`、全部 `node tests/*.test.js`（10 文件 734 断言）、`npm run build` 实跑；新测试断言结束态不绘制词条/格位标签。
+**结论**：通过。
+**证据**：
+
+```text
+node tools/check.js → OK（exit 0）
+beat 237 / bgm 96 / export 31 / importer 49 / layout 66 / player 61 /
+renderer 13 / theme-defaults 19 / theme-params 104 / timeline 58
+合计 10 文件，734 passed, 0 failed
+npm run build → exit 0，vite 6.4.6，32 modules transformed，built in 709ms
+```
+
+`tests/renderer.test.js:52`–`tests/renderer.test.js:86` 使用 spy ctx 记录 `fillText`：结束态断言包含 `Good!`、再来一遍、署名、标题，且不含 `apple`、`good morning`、`苹果`、`领读`、`跟读`、`banana`；非结束态待机与播放态仍断言绘制词条和格位标签。
+
+### R5. 回归抽查与上一轮七项修复
+
+**规格**：待机/播放/倒计时/单格/双排未受影响，七项 owner 修复仍成立。
+**结论**：通过。
+**证据**：新测试的非结束态对照断言待机预览、播放当前词、领读/跟读格位标签和词带仍绘制；`tests/player.test.js` 的音频驱动时钟、跟读开关语义、领读联动、实时切换仍为 61 passed；`tests/layout.test.js` 的待机第一条/点亮集合/字体仍为 66 passed。因本轮 diff 仅改 `renderFrame()` 的结束态分支，非结束态路径未改动；上一轮截图 `docs/reviews/W-003-P2-verify-idle.png`、`...-countdown.png`、`...-double-idle.png`、`...-single-idle.png` 作为未回归证据保留。
+
+### R6. 红线
+
+**规格**：未复制原站素材、无会员/登录、PEP 未改、未合并/push。
+**结论**：通过。
+**证据**：`git diff 6131ab8..HEAD` 的代码部分无 `wordbeat.cn`、外部 `/api/`、会员/登录/注册路径；保护文件与 `pep.json` diff 为空；当前分支仍为 `zhoulinan/w003-p1`，HEAD 为 `8e7d437`，未合并 main；本轮未执行 push。
+
+VERDICT: 可合并
+W-003-P2-REVERIFY-DONE

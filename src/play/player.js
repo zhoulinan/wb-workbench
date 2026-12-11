@@ -3,7 +3,8 @@
 // - 音频比分配拍数长时自动拉长该场拍数（≤1.5×，单次）；拉长用尽仍读不完则等待 onend，
 //   绝不让画面先于声音进入下一词。
 // - 跟读开关只决定「是否有跟读声音」：拍数、画面节拍、格位点亮、总时长结构不变。
-// - 每条目前插入 3-2-1 倒计时（COUNTDOWN_BEATS 拍，大数字由渲染层绘制）。
+// - 3-2-1 倒计时只在整段播放开始时出现一次（首个词之前）；词与词之间、
+//   循环进入下一遍、暂停后继续都直接领读，不再倒计时（P2 修复轮 2）。
 // - 朗读器可注入（opts.utteranceFactory），供无头测试用假 utterance 事件驱动。
 // - 暂停/停止清理所有定时器与朗读队列（沿用 W-001r 修复）。
 
@@ -116,6 +117,7 @@ export class Player {
     return this.timeline.entries[this._entryIdx] || null;
   }
 
+  /** 3-2-1 倒计时：仅在整段播放开始（play()）时出现一次。 */
   _startCountdown(entryIdx, loop) {
     this._entryIdx = entryIdx;
     this._loop = loop;
@@ -268,19 +270,28 @@ export class Player {
     }
   }
 
+  /** 进入下一条目：词与词之间、循环进入下一遍都直接领读（P2 修复轮 2：
+   *  3-2-1 倒计时只在整段播放开始时出现一次）。
+   *  scheduleBeats 的 entries 已按循环扁平展开，顺序推进即可；越界即自然结束。 */
   _advance() {
     const nextIdx = this._entryIdx + 1;
     if (nextIdx >= this.timeline.entries.length) {
-      const nextLoop = this._loop + 1;
-      if (nextLoop >= this.timeline.loopCount) {
-        this.stop();
-        this.opts.onEnd && this.opts.onEnd();
-        return;
-      }
-      this._startCountdown(0, nextLoop);
-    } else {
-      this._startCountdown(nextIdx, this._loop);
+      this.stop();
+      this.opts.onEnd && this.opts.onEnd();
+      return;
     }
+    const wordsLen = Math.max(1, (this.opts.words || []).length);
+    this._beginEntry(nextIdx, Math.floor(nextIdx / wordsLen));
+  }
+
+  /** 直接开始某条目的领读（无倒计时）。 */
+  _beginEntry(entryIdx, loop) {
+    this._entryIdx = entryIdx;
+    this._loop = loop;
+    this._entryStartAt = this._now();
+    const entry = this._entry();
+    this._entryCells = entry ? entry.cells : [];
+    this._startPhase('lead');
   }
 
   _scheduleTick() {

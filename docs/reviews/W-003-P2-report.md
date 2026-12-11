@@ -174,3 +174,36 @@ npm run build → ✓ built in 660ms
 ```
 
 W-003-P2-FIX-DONE
+
+## 九、修复轮 2：倒计时只在整段开始时一次
+
+- **owner 反馈**：不是每个词都 3-2-1 开始；当前实现每个词前都有倒计时，错误。
+- **修复**（`src/play/player.js`）：`_advance()` 改为直接进入下一条目领读（`_beginEntry`），不再插入倒计时——词与词之间、循环进入下一遍、暂停后继续都连续播放；3-2-1 倒计时只在 `play()` 整段开始时出现一次（首个词之前）。注意 `scheduleBeats` 的 entries 本就是按循环扁平展开的，顺序推进即可，越界自然结束触发 `Good!` 结束页（逻辑不变）。
+- **总拍数口径**：总拍数 = 静态拍数 + 3（倒计时一次），不再按条目数累加（`src/main.js updateBpmInfo`）。
+- **新增/更新测试**（`tests/player.test.js`，76 断言全绿）：
+  - `[countdown exactly once]`：N=3 词 1 遍 → 倒计时帧恰好 4 帧（初始 + 3 拍）且全部属于第 1 个词；第 2/3 词前无倒计时，首帧直接是领读。
+  - `[loop: no countdown on restart]`：循环第 2 遍直接进入第 1 条目领读，倒计时帧数不变。
+  - `[pause/resume: no re-countdown]`：暂停/继续后无新倒计时帧，恢复直接回到领读场。
+  - 其余场景（音频驱动时钟、拉伸、开关语义）同步更新为连续播放语义。
+- **截图**：`docs/reviews/W-003-P2-fix2-no-countdown.png`——第 2 个词（banana）刚开始：无大数字，直接显示词/领读，状态栏 `播放中 · 6.0s · 4 条 · 领读+跟读 · 拍 13 · banana`，总拍数 23（20 静态 + 3 倒计时一次）。
+- **测试输出**：
+
+```
+node tools/check.js
+check wb-workbench: OK
+
+node tests/beat.test.js        → beat.test: 237 passed, 0 failed
+node tests/bgm.test.js         → bgm.test: 96 passed, 0 failed
+node tests/export.test.js      → export.test: 31 passed, 0 failed
+node tests/importer.test.js    → importer.test: 49 passed, 0 failed
+node tests/layout.test.js      → layout.test: 66 passed, 0 failed
+node tests/player.test.js      → player.test: 76 passed, 0 failed
+node tests/renderer.test.js    → renderer.test: 13 passed, 0 failed
+node tests/theme-defaults.test.js → theme-defaults.test: 19 passed, 0 failed
+node tests/theme-params.test.js   → theme-params.test: 104 passed, 0 failed
+node tests/timeline.test.js    → timeline.test: 58 passed, 0 failed
+
+npm run build → ✓ built in 695ms
+```
+
+W-003-P2-FIX2-DONE
