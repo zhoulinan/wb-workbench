@@ -221,3 +221,66 @@ npm run build → exit 0，vite 6.4.6，32 modules transformed，built in 709ms
 
 VERDICT: 可合并
 W-003-P2-REVERIFY-DONE
+
+## 修复轮 2 复核（7746ab3）
+
+复核对象：`8e7d437..HEAD` 的单提交 `7746ab3`。只复核 3-2-1 倒计时“整段播放一次”及回归，不重复全量评审。
+
+### R2-1. 提交范围
+
+**规格**：仅有 `7746ab3`；diff 只含 `src/play/player.js`、`src/main.js`、`tests/player.test.js`、报告与截图；保护文件和 `pep.json` 不变。
+**结论**：通过。
+**证据**：
+
+```text
+git rev-list --count 8e7d437..HEAD → 1
+git log --oneline 8e7d437..HEAD
+7746ab3 W-003 P2 修复轮2: 3-2-1 倒计时只在整段开始时一次（词间/循环/续播不倒计时）+ 测试与截图
+```
+
+`git diff --name-status 8e7d437..HEAD` 仅包含 `src/main.js`、`src/play/player.js`、`tests/player.test.js`、`docs/reviews/W-003-P2-report.md`、`docs/reviews/W-003-P2-verify.md` 与两张截图。`docs/specs/W-003-visual-parity.md`、`AGENTS.md`、`CLAUDE.md`、`orca.yaml`、`public/data/vocab_banks/人教版PEP（小学）/pep.json`、`package.json`、`package-lock.json`、`vite.config.js` diff 为空。
+
+### R2-2. 倒计时语义
+
+**规格**：N 词 1 遍倒计时恰好一次且属于第 1 词；第 2/3 词首帧直接领读；循环第 2 遍、暂停继续不再倒计时；停止后重新播放重新倒计时。
+**结论**：通过。
+**证据**：`src/play/player.js:119`–`src/play/player.js:132` 保留 `_startCountdown()` 作为唯一倒计时入口；`src/play/player.js:271`–`src/play/player.js:289` 的 `_advance()` 改为沿 `scheduleBeats()` 已按循环展开的扁平时间轴调用 `_beginEntry()`，直接进入 `lead`，不再调用 `_startCountdown()`。`src/play/player.js:423`–`src/play/player.js:428` 的 `resume()` 恢复当前 phase（lead/follow），不会重播倒计时；`stop()` 清空状态，`play()` 重新从 `_startCountdown(0,0)` 开始。`src/main.js:822`–`src/main.js:825` 的总拍数从 `totalBeats + entries.length * COUNTDOWN_BEATS` 改为 `totalBeats + COUNTDOWN_BEATS`。
+
+`tests/player.test.js` 新增并实跑以下断言：
+
+- `[countdown exactly once]`：3 词 1 遍的倒计时帧全部 `currentIndex === 0`，总数等于初始帧 + 3 拍；第 2、3 词首个可见帧都是 `phase='lead'`，且倒计时帧数不再增长。
+- `[loop: no countdown on restart]`：第 2 遍从 flat index 2、`_loop=1` 直接领读，倒计时帧数不变。
+- `[pause/resume: no re-countdown]`：暂停/继续后倒计时帧数不变，恢复到 `lead`。
+
+`docs/reviews/W-003-P2-fix2-no-countdown.png`（380,664 字节）显示第 2 词 `banana` 刚开始、顶部词带高亮第 2 词、四格显示 `banana`、状态栏 `拍 13 · banana`，画布内无大数字 3/2/1 倒计时层。本轮另以 dev server + 12 词静默播放复核：开始状态显示倒计时 3，之后连续播放至第 12 词期间状态栏 0 次出现“倒计时”，总拍数显示 59（20 静态 + 3 倒计时一次，12 词×2 场的原计数结构）。
+
+### R2-3. 测试与构建
+
+**规格**：`node tools/check.js`、全部 `node tests/*.test.js`、`npm run build` 实跑。
+**结论**：通过；断言总数据实为 749，任务描述中的 750 与执行报告明细不一致。
+**证据（实跑）**：
+
+```text
+node tools/check.js → check wb-workbench: OK（exit 0）
+beat 237 / bgm 96 / export 31 / importer 49 / layout 66 /
+player 76 / renderer 13 / theme-defaults 19 / theme-params 104 / timeline 58
+合计：10 文件，749 passed, 0 failed
+npm run build → exit 0，vite 6.4.6，32 modules transformed，built in 732ms
+```
+
+执行报告 `docs/reviews/W-003-P2-report.md:195`–`204` 的逐文件明细同样合计 749；没有名为 750 的逐项输出。较修复轮 1 的 734 增加 15 条，均来自 `player.test.js`（61 → 76）。构建仅有 chunk >500 kB 非阻断提示。
+
+### R2-4. 导出回归
+
+**规格**：单文件 `file://` 播放同样只在开始倒计时一次；结束页仍干净。
+**结论**：通过。
+**证据**：重新导出得到 362,921 字节，0 个 `http(s)://`、4 个 `data:font/woff2;base64`。导出源码同时包含修复后的 `_beginEntry(nextIdx, Math.floor(nextIdx / wordsLen))` 与结束态 `if (!state.endPage)` / `&& !state.endPage` 条件。`file://` 加载后 `document.fonts.status='loaded'`、`document.fonts.check('700 48px Andika')=true`、点击画布后提示变为“12 词 · 播放中”。用测试副本注入 `state.endPage` 后截图 `docs/reviews/W-003-P2-fix2-export-end.png` 显示无词条/纸卡/词带残影，`Good!`、读完提示、署名、舞台与彩纸保留。
+
+### R2-5. 原有修复与红线
+
+**规格**：七项修复、721+ 基线、红线与保护文件未破坏。
+**结论**：通过。
+**证据**：测试总数 749 ≥ 721；`tests/player.test.js` 仍保留音频驱动时钟、跟读/领读开关语义、实时切换、暂停/停止清理断言，并适配新的连续播放语义；`tests/layout.test.js` 待机/字体断言、`tests/renderer.test.js` 结束页断言均通过。代码 diff 无 `wordbeat.cn`、外部 `/api/`、会员/登录/注册；保护文件与 `pep.json` 无变化；当前分支 `zhoulinan/w003-p1`，HEAD `7746ab3`，main 仍在 `38f20b2`，未合并、未 push。
+
+VERDICT: 可合并
+W-003-P2-REVERIFY2-DONE
