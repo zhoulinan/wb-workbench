@@ -10,6 +10,7 @@
 - 独立验证 Agent：codex（须与执行者不同）
 - 合并方式：owner 明确批准后由协调员合并；executor 不得合并、不得 push 受保护分支
 - 需求来源：owner 2026-12-11 决定「A1 / 允许安装 / 视觉层换 Claude」，依据 `docs/reviews/W-003-reference-teardown.md`
+- 观局卡：`docs/specs/W-003r-guanju.md`（15 分钟判断，结论：进；冻结 62b743c，先补独立验证）
 
 ## 目标
 
