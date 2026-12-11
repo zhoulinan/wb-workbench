@@ -1,0 +1,192 @@
+{
+  "stage": "小学",
+  "version": "人教版PEP",
+  "displayName": "人教版 PEP（小学）",
+  "grades": {
+    "三年级": {
+      "books": {
+        "三年级上册": {
+          "grade": "三年级",
+          "term": "上册",
+          "units": [
+            {
+              "name": "Unit 1 Hello!",
+              "words": [
+                { "word": "ruler", "phonetic": "/ˈruːlə(r)/", "meaning": "尺子" },
+                { "word": "pencil", "phonetic": "/ˈpensl/", "meaning": "铅笔" },
+                { "word": "eraser", "phonetic": "/ɪˈreɪsə(r)/", "meaning": "橡皮", "syllables": 3 },
+                { "word": "crayon", "phonetic": "/ˈkreɪən/", "meaning": "蜡笔", "syllables": 2 },
+                { "word": "bag", "phonetic": "/bæɡ/", "meaning": "包" },
+                { "word": "pen", "phonetic": "/pen/", "meaning": "钢笔" },
+                { "word": "pencil box", "phonetic": "/ˈpensl bɒks/", "meaning": "铅笔盒" },
+                { "word": "school", "phonetic": "/skuːl/", "meaning": "学校" },
+                { "word": "hello", "phonetic": "/həˈləʊ/", "meaning": "你好", "syllables": 2 },
+                { "word": "hi", "phonetic": "/haɪ/", "meaning": "嗨" },
+                { "word": "goodbye", "phonetic": "/ˌɡʊdˈbaɪ/", "meaning": "再见", "syllables": 2 },
+                { "word": "bye", "phonetic": "/baɪ/", "meaning": "拜拜" }
+              ]
+            },
+            {
+              "name": "Unit 2 Colours",
+              "words": [
+                { "word": "red", "phonetic": "/red/", "meaning": "红色" },
+                { "word": "green", "phonetic": "/ɡriːn/", "meaning": "绿色" },
+                { "word": "yellow", "phonetic": "/ˈjeləʊ/", "meaning": "黄色", "syllables": 2 },
+                { "word": "blue", "phonetic": "/bluː/", "meaning": "蓝色" },
+                { "word": "black", "phonetic": "/blæk/", "meaning": "黑色" },
+                { "word": "brown", "phonetic": "/braʊn/", "meaning": "棕色" },
+                { "word": "white", "phonetic": "/waɪt/", "meaning": "白色" },
+                { "word": "orange", "phonetic": "/ˈɒrɪndʒ/", "meaning": "橙色", "syllables": 2 },
+                { "word": "colour", "phonetic": "/ˈkʌlə(r)/", "meaning": "颜色" },
+                { "word": "nice", "phonetic": "/naɪs/", "meaning": "好的" },
+                { "word": "morning", "phonetic": "/ˈmɔːnɪŋ/", "meaning": "早晨", "syllables": 2 }
+              ]
+            },
+            {
+              "name": "Unit 3 Look at me!",
+              "words": [
+                { "word": "face", "phonetic": "/feɪs/", "meaning": "脸" },
+                { "word": "ear", "phonetic": "/ɪə(r)/", "meaning": "耳朵" },
+                { "word": "eye", "phonetic": "/aɪ/", "meaning": "眼睛" },
+                { "word": "nose", "phonetic": "/nəʊz/", "meaning": "鼻子" },
+                { "word": "mouth", "phonetic": "/maʊθ/", "meaning": "嘴" },
+                { "word": "arm", "phonetic": "/ɑːm/", "meaning": "手臂" },
+                { "word": "hand", "phonetic": "/hænd/", "meaning": "手" },
+                { "word": "head", "phonetic": "/hed/", "meaning": "头" },
+                { "word": "body", "phonetic": "/ˈbɒdi/", "meaning": "身体", "syllables": 2 },
+                { "word": "leg", "phonetic": "/leɡ/", "meaning": "腿" }
+              ]
+            },
+            { "name": "Unit 4 We love animals", "words": [] },
+            { "name": "Unit 5 Let's eat!", "words": [] },
+            { "name": "Unit 6 How many?", "words": [] }
+          ]
+        },
+        "三年级下册": {
+          "grade": "三年级",
+          "term": "下册",
+          "units": [
+            { "name": "Unit 1 Welcome back to school!", "words": [] },
+            { "name": "Unit 2 My family", "words": [] },
+            { "name": "Unit 3 At the zoo", "words": [] },
+            { "name": "Unit 4 Where is my car?", "words": [] },
+            { "name": "Unit 5 Do you like pears?", "words": [] },
+            { "name": "Unit 6 How many?", "words": [] }
+          ]
+        }
+      }
+    },
+    "四年级": {
+      "books": {
+        "四年级上册": {
+          "grade": "四年级",
+          "term": "上册",
+          "units": [
+            {
+              "name": "Unit 1 My classroom",
+              "words": [
+                { "word": "classroom", "phonetic": "/ˈklɑːsrʊm/", "meaning": "教室", "syllables": 2 },
+                { "word": "window", "phonetic": "/ˈwɪndəʊ/", "meaning": "窗户", "syllables": 2 },
+                { "word": "blackboard", "phonetic": "/ˈblækbɔːd/", "meaning": "黑板", "syllables": 2 },
+                { "word": "light", "phonetic": "/laɪt/", "meaning": "灯" },
+                { "word": "picture", "phonetic": "/ˈpɪktʃə(r)/", "meaning": "图画", "syllables": 2 },
+                { "word": "door", "phonetic": "/dɔː(r)/", "meaning": "门" },
+                { "word": "computer", "phonetic": "/kəmˈpjuːtə(r)/", "meaning": "计算机", "syllables": 3 },
+                { "word": "fan", "phonetic": "/fæn/", "meaning": "风扇" },
+                { "word": "wall", "phonetic": "/wɔːl/", "meaning": "墙" },
+                { "word": "floor", "phonetic": "/flɔː(r)/", "meaning": "地板" }
+              ]
+            },
+            {
+              "name": "Unit 2 My schoolbag",
+              "words": [
+                { "word": "schoolbag", "phonetic": "/ˈskuːlbæɡ/", "meaning": "书包", "syllables": 2 },
+                { "word": "maths book", "phonetic": "/mæθs bʊk/", "meaning": "数学书" },
+                { "word": "English book", "phonetic": "/ˈɪŋɡlɪʃ bʊk/", "meaning": "英语书" },
+                { "word": "Chinese book", "phonetic": "/ˌtʃaɪˈniːz bʊk/", "meaning": "语文书" },
+                { "word": "storybook", "phonetic": "/ˈstɔːribʊki/", "meaning": "故事书", "syllables": 3 },
+                { "word": "candy", "phonetic": "/ˈkændi/", "meaning": "糖果", "syllables": 2 },
+                { "word": "notebook", "phonetic": "/ˈnəʊtbʊk/", "meaning": "笔记本", "syllables": 2 },
+                { "word": "toy", "phonetic": "/tɔɪ/", "meaning": "玩具" },
+                { "word": "key", "phonetic": "/kiː/", "meaning": "钥匙" },
+                { "word": "cute", "phonetic": "/kjuːt/", "meaning": "可爱的" }
+              ]
+            },
+            { "name": "Unit 3 My friends", "words": [] },
+            { "name": "Unit 4 My home", "words": [] },
+            { "name": "Unit 5 Dinner's ready", "words": [] },
+            { "name": "Unit 6 Meet my family!", "words": [] }
+          ]
+        },
+        "四年级下册": {
+          "grade": "四年级",
+          "term": "下册",
+          "units": [
+            { "name": "Unit 1 My school", "words": [] },
+            { "name": "Unit 2 What time is it?", "words": [] },
+            { "name": "Unit 3 Weather", "words": [] },
+            { "name": "Unit 4 At the farm", "words": [] },
+            { "name": "Unit 5 My clothes", "words": [] },
+            { "name": "Unit 6 Shopping", "words": [] }
+          ]
+        }
+      }
+    },
+    "五年级": {
+      "books": {
+        "五年级上册": {
+          "grade": "五年级",
+          "term": "上册",
+          "units": [
+            {
+              "name": "Unit 1 What's he like?",
+              "words": [
+                { "word": "old", "phonetic": "/əʊld/", "meaning": "年老的" },
+                { "word": "young", "phonetic": "/jʌŋ/", "meaning": "年轻的" },
+                { "word": "funny", "phonetic": "/ˈfʌni/", "meaning": "滑稽的", "syllables": 2 },
+                { "word": "kind", "phonetic": "/kaɪnd/", "meaning": "和蔼的" },
+                { "word": "strict", "phonetic": "/strɪkt/", "meaning": "严格的" },
+                { "word": "polite", "phonetic": "/pəˈlaɪt/", "meaning": "有礼貌的", "syllables": 2 },
+                { "word": "hard-working", "phonetic": "/ˌhɑːd ˈwɜːkɪŋ/", "meaning": "勤奋的", "syllables": 3 },
+                { "word": "helpful", "phonetic": "/ˈhelpfl/", "meaning": "有帮助的", "syllables": 2 },
+                { "word": "clever", "phonetic": "/ˈklevə(r)/", "meaning": "聪明的", "syllables": 2 },
+                { "word": "shy", "phonetic": "/ʃaɪ/", "meaning": "害羞的" }
+              ]
+            },
+            {
+              "name": "Unit 2 My week",
+              "words": [
+                { "word": "Monday", "phonetic": "/ˈmʌndeɪ/", "meaning": "星期一", "syllables": 2 },
+                { "word": "Tuesday", "phonetic": "/ˈtjuːzdeɪ/", "meaning": "星期二", "syllables": 2 },
+                { "word": "Wednesday", "phonetic": "/ˈwenzdeɪ/", "meaning": "星期三", "syllables": 2 },
+                { "word": "Thursday", "phonetic": "/ˈθɜːzdeɪ/", "meaning": "星期四", "syllables": 2 },
+                { "word": "Friday", "phonetic": "/ˈfraɪdeɪ/", "meaning": "星期五", "syllables": 2 },
+                { "word": "Saturday", "phonetic": "/ˈsætədeɪ/", "meaning": "星期六", "syllables": 3 },
+                { "word": "Sunday", "phonetic": "/ˈsʌndeɪ/", "meaning": "星期日", "syllables": 2 },
+                { "word": "weekend", "phonetic": "/ˌwiːkˈend/", "meaning": "周末", "syllables": 2 },
+                { "word": "often", "phonetic": "/ˈɒfn/", "meaning": "经常", "syllables": 2 },
+                { "word": "read books", "phonetic": "/riːd bʊks/", "meaning": "读书" }
+              ]
+            },
+            { "name": "Unit 3 What would you like?", "words": [] },
+            { "name": "Unit 4 What can you do?", "words": [] },
+            { "name": "Unit 5 There is a big bed", "words": [] },
+            { "name": "Unit 6 In a nature park", "words": [] }
+          ]
+        },
+        "五年级下册": {
+          "grade": "五年级",
+          "term": "下册",
+          "units": [
+            { "name": "Unit 1 My day", "words": [] },
+            { "name": "Unit 2 My favourite season", "words": [] },
+            { "name": "Unit 3 My school calendar", "words": [] },
+            { "name": "Unit 4 When is Easter?", "words": [] },
+            { "name": "Unit 5 Whose dog is it?", "words": [] },
+            { "name": "Unit 6 Work quietly!", "words": [] }
+          ]
+        }
+      }
+    }
+  }
+}

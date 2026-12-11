@@ -1,0 +1,346 @@
+// 四宫格节拍闪读渲染器：1920×1080 逻辑分辨率 canvas。
+// 纯渲染函数：renderFrame(ctx, state) 幂等地画一帧；不管理播放循环。
+// 星空粒子 / 网格 / 波浪边框 / 辉光 / 渐变描边标题均由参数包驱动。
+
+import { getTheme } from '../themes.js';
+import { normalizeThemeParams } from '../theme-params.js';
+
+export const W = 1920;
+export const H = 1080;
+
+const STAR_CACHE = new Map();
+
+/** 确定性伪随机星野：同一 seed 得到同一布局，闪烁靠相位/速度驱动。 */
+export function makeStarField(seed, count = 120) {
+  const key = seed + ':' + count;
+  if (STAR_CACHE.has(key)) return STAR_CACHE.get(key);
+  let s = hashSeed(seed);
+  const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
+  const stars = Array.from({ length: count }, () => ({
+    x: rnd() * W,
+    y: rnd() * H,
+    r: 1 + rnd() * 2.6,
+    phase: rnd() * Math.PI * 2,
+    speed: 0.5 + rnd() * 2.2,
+    cross: rnd() < 0.16,
+  }));
+  STAR_CACHE.set(key, stars);
+  return stars;
+}
+
+function hashSeed(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0 || 1;
+}
+
+/**
+ * 绘制一帧。
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {object} state
+ *   themeId, params, title, subtitle, words, currentIndex, currentCell,
+ *   currentSyllableIndex, bgImage, bgColor, bgmName, credit, showPills,
+ *   time (ms), beatPhase (0-1)
+ */
+export function renderFrame(ctx, state) {
+  const theme = getTheme(state.themeId);
+  const params = normalizeThemeParams(state.themeId, state.themeParams || state.params || {});
+  const time = Number.isFinite(state.time) ? state.time : 0;
+  const beatPhase = Math.max(0, Math.min(1, Number(state.beatPhase) || 0));
+  const intensity = params.effects / 100;
+
+  ctx.save();
+  ctx.clearRect(0, 0, W, H);
+
+  drawBackground(ctx, theme, params, time, intensity);
+  if (state.bgImage) {
+    ctx.globalAlpha = 1;
+    drawCover(ctx, state.bgImage);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  drawGrid(ctx, theme, params, intensity);
+  if (params.background === 'stars' && intensity > 0) drawStars(ctx, theme, params, time, intensity);
+  drawCells(ctx, theme, state, params, time, beatPhase, intensity);
+  drawTitle(ctx, theme, state, params);
+  if (state.showPills !== false) drawPills(ctx, theme, state);
+  drawFooter(ctx, theme, state);
+
+  ctx.restore();
+}
+
+function drawBackground(ctx, theme, params, time, intensity) {
+  const { bg } = theme;
+  if (params.background === 'stars' && theme.dark && bg.stops.length >= 2) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, 1300);
+    g.addColorStop(0, bg.stops[0]);
+    g.addColorStop(1, bg.stops[bg.stops.length - 1]);
+    ctx.fillStyle = g;
+  } else if (bg.type === 'radial') {
+    const g = ctx.createRadialGradient(W / 2, H / 2, 100, W / 2, H / 2, 1200);
+    g.addColorStop(0, bg.stops[0]);
+    g.addColorStop(0.6, bg.stops[1] || bg.stops[0]);
+    g.addColorStop(1, bg.stops[bg.stops.length - 1]);
+    ctx.fillStyle = g;
+  } else if (bg.type === 'linear') {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, bg.stops[0]);
+    g.addColorStop(0.5, bg.stops[1] || bg.stops[0]);
+    g.addColorStop(1, bg.stops[bg.stops.length - 1]);
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = bg.stops[0];
+  }
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawCover(ctx, img) {
+  const iw = img.width || img.naturalWidth;
+  const ih = img.height || img.naturalHeight;
+  if (!iw || !ih) return;
+  const scale = Math.max(W / iw, H / ih);
+  const dw = iw * scale, dh = ih * scale;
+  ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+}
+
+function drawStars(ctx, theme, params, time, intensity) {
+  const count = Math.min(120, Math.round(18 + intensity * 102));
+  const stars = makeStarField(theme.id, 120);
+  // 浅色主题下用前景文字色画星点，保证星空层在亮背景上仍可见
+  const starPaint = theme.dark ? params.starColor : theme.text.primary;
+  ctx.save();
+  ctx.fillStyle = starPaint;
+  ctx.strokeStyle = starPaint;
+  for (let i = 0; i < count; i++) {
+    const s = stars[i];
+    const twinkle = 0.25 + 0.75 * Math.abs(Math.sin(time * 0.001 * s.speed + s.phase));
+    ctx.globalAlpha = Math.min(1, (0.25 + 0.75 * intensity) * twinkle);
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+    if (s.cross) {
+      const len = s.r * 5 * twinkle;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(s.x - len, s.y); ctx.lineTo(s.x + len, s.y);
+      ctx.moveTo(s.x, s.y - len); ctx.lineTo(s.x, s.y + len);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawGrid(ctx, theme, params, intensity) {
+  const { color, gap } = theme.grid;
+  const mode = theme.grid.mode === 'dot' ? 'dot' : 'line';
+  const baseAlpha = params.background === 'grid' ? 0.9 : 0.3;
+  ctx.save();
+  ctx.globalAlpha = baseAlpha * (0.2 + 0.8 * intensity);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = Math.max(1, params.lineWidth / 4);
+  setDash(ctx, params);
+  const step = gap + 22;
+  if (mode === 'dot') {
+    for (let x = gap; x < W; x += step) {
+      for (let y = gap; y < H; y += step) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else {
+    ctx.beginPath();
+    for (let x = gap; x < W; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let y = gap; y < H; y += step) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function setDash(ctx, params) {
+  const w = Math.max(3, params.lineWidth);
+  if (params.lineStyle === 'dashed') ctx.setLineDash([w * 3, w * 2]);
+  else if (params.lineStyle === 'dotted') { ctx.setLineDash([w * 0.2, w * 1.6]); ctx.lineCap = 'round'; }
+  else ctx.setLineDash([]);
+}
+
+function drawCells(ctx, theme, state, params, time, beatPhase, intensity) {
+  const cx = W / 2, cy = H / 2 + 30;
+  const cw = 700, ch = 300;
+  const gapX = 40, gapY = 40;
+  const positions = [
+    [cx - gapX / 2 - cw, cy - gapY / 2 - ch],
+    [cx + gapX / 2, cy - gapY / 2 - ch],
+    [cx - gapX / 2 - cw, cy + gapY / 2],
+    [cx + gapX / 2, cy + gapY / 2],
+  ];
+  const item = state.words[state.currentIndex];
+
+  positions.forEach(([x, y], i) => {
+    const isMale = i % 2 === 0;
+    const colors = isMale ? theme.cells.male : theme.cells.female;
+    const active = state.currentCell === i;
+    const path = cellPath(x, y, cw, ch, params, time, beatPhase, i);
+
+    ctx.save();
+    ctx.fillStyle = active ? colors[0] : (theme.dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.06)');
+    ctx.fill(path);
+    setDash(ctx, params);
+    ctx.strokeStyle = active ? colors[1] : theme.grid.color;
+    ctx.lineWidth = active ? params.lineWidth + 2 : params.lineWidth;
+    if (active) {
+      // 分层辉光：外圈大范围 + 内圈锐利描边，浓度参数控制外圈强度
+      ctx.shadowColor = params.glow;
+      ctx.shadowBlur = 18 + 34 * intensity;
+      ctx.stroke(path);
+      ctx.shadowBlur = 8;
+      ctx.lineWidth = Math.max(2, params.lineWidth);
+      ctx.stroke(path);
+    } else {
+      ctx.stroke(path);
+    }
+    ctx.restore();
+
+    if (active && item && state.currentSyllableIndex != null) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      const count = state.currentSyllableIndex + 1;
+      for (let d = 0; d < count; d++) {
+        ctx.beginPath();
+        ctx.arc(x + 40 + d * 26, y + ch - 36, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.fillStyle = theme.text.secondary;
+    ctx.font = '600 26px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(isMale ? '领读' : '跟读', x + 28, y + 22);
+    ctx.restore();
+  });
+
+  if (item) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = params.glow;
+    ctx.shadowBlur = 10 + 22 * intensity;
+    ctx.fillStyle = theme.text.primary;
+    ctx.font = '900 96px system-ui, sans-serif';
+    ctx.fillText(item.word, cx, cy - 8);
+    ctx.shadowBlur = 0;
+    if (item.meaning) {
+      ctx.font = '400 44px system-ui, sans-serif';
+      ctx.fillStyle = theme.text.secondary;
+      ctx.fillText(item.meaning, cx, cy + 78);
+    }
+    ctx.restore();
+  }
+}
+
+function cellPath(x, y, w, h, params, time, beatPhase, index) {
+  const path = typeof Path2D === 'function' ? new Path2D() : {
+    moveTo() {}, lineTo() {}, arcTo() {}, closePath() {},
+  };
+  if (params.borderShape === 'wave') {
+    const seg = Math.max(4, Math.min(24, params.wave.segments));
+    const amp = params.wave.amplitude * (0.5 + 0.5 * Math.abs(Math.sin(beatPhase * Math.PI * 2 + index * 0.65)));
+    const stepX = w / seg, stepY = h / seg;
+    const phase = time * 0.002 * params.wave.speed;
+    const wobble = (k, side) => amp * Math.sin((k / seg) * Math.PI * 4 + phase + side * 1.1 + index * 0.4);
+    path.moveTo(x, y);
+    for (let i = 0; i <= seg; i++) path.lineTo(x + i * stepX, y + wobble(i, 0));
+    for (let i = 1; i <= seg; i++) path.lineTo(x + w + wobble(i, 1), y + i * stepY);
+    for (let i = seg - 1; i >= 0; i--) path.lineTo(x + i * stepX, y + h + wobble(i, 2));
+    for (let i = seg - 1; i >= 1; i--) path.lineTo(x + wobble(i, 3), y + i * stepY);
+    path.closePath();
+  } else {
+    const r = params.borderShape === 'capsule' ? Math.min(h / 2, w / 2) : 24;
+    path.moveTo(x + r, y);
+    path.arcTo(x + w, y, x + w, y + h, r);
+    path.arcTo(x + w, y + h, x, y + h, r);
+    path.arcTo(x, y + h, x, y, r);
+    path.arcTo(x, y, x + w, y, r);
+    path.closePath();
+  }
+  return path;
+}
+
+function drawTitle(ctx, theme, state, params) {
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+  if (state.title) {
+    const g = ctx.createLinearGradient(W / 2 - 420, 0, W / 2 + 420, 110);
+    g.addColorStop(0, theme.accent);
+    g.addColorStop(0.5, theme.text.primary);
+    g.addColorStop(1, theme.accent);
+    ctx.font = '900 76px system-ui, sans-serif';
+    ctx.lineWidth = Math.max(2, params.lineWidth / 2);
+    ctx.strokeStyle = theme.dark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.22)';
+    ctx.strokeText(state.title, W / 2, 38);
+    ctx.fillStyle = g;
+    ctx.shadowColor = params.glow;
+    ctx.shadowBlur = 12;
+    ctx.fillText(state.title, W / 2, 38);
+    ctx.shadowBlur = 0;
+  }
+  if (state.subtitle) {
+    ctx.font = '400 34px system-ui, sans-serif';
+    ctx.fillStyle = theme.text.secondary;
+    ctx.fillText(state.subtitle, W / 2, 130);
+  }
+  ctx.restore();
+}
+
+function drawPills(ctx, theme, state) {
+  if (!state.words.length) return;
+  const pillW = 120, pillH = 44, gap = 14;
+  const total = state.words.length * (pillW + gap) - gap;
+  let x = (W - total) / 2;
+  const y = H - 130;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '500 24px system-ui, sans-serif';
+  state.words.forEach((w, i) => {
+    const active = i === state.currentIndex;
+    ctx.fillStyle = active ? theme.accent : 'rgba(255,255,255,0.10)';
+    roundRect(ctx, x, y, pillW, pillH, 22);
+    ctx.fill();
+    ctx.fillStyle = active ? '#fff' : theme.text.secondary;
+    ctx.fillText(w.word, x + pillW / 2, y + pillH / 2 + 1, pillW - 12);
+    x += pillW + gap;
+  });
+  ctx.restore();
+}
+
+function drawFooter(ctx, theme, state) {
+  ctx.save();
+  ctx.textBaseline = 'bottom';
+  ctx.font = '400 24px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = theme.text.secondary;
+  ctx.fillText('♪ ' + (state.bgmName || theme.bgmLabel || ''), 40, H - 36);
+  if (state.credit) {
+    ctx.textAlign = 'right';
+    ctx.fillText(state.credit, W - 40, H - 36);
+  }
+  ctx.restore();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
