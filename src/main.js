@@ -71,6 +71,11 @@ app.innerHTML = `
       <button id="btnMp4" class="btn" disabled title="规划中">导出 MP4</button>
     </div>
   </header>
+  <nav class="site-nav" aria-label="页面导航">
+    <a class="site-nav-link" href="home.html">首页</a>
+    <a class="site-nav-link active" href="index.html" aria-current="page">工作台</a>
+    <a class="site-nav-link" href="download.html">课件下载</a>
+  </nav>
   <main class="wb-main">
     <!-- ① 单词录入 -->
     <section class="col col-left">
