@@ -64,5 +64,7 @@
 - owner 覆盖理由：不适用。
 
 ## 应手与复盘
-- 实际结果：待补（P3 规格批准后执行记录）。
-- 下一手：W-P3 规格（docs/specs/W-P3-pages.md）→ owner 审 → 派执行 → 独立验证 → 收口 item 17。
+- 实际结果：规格获批 → claude 执行（分支 zhoulinan/w-p3-pages @ 87be01f，+验证报告 ff73af9）：home.html + download.html 多入口 + 三页导航；首页产品说明（hero/三步/四特性卡/单 CTA）；下载页 6 册 × 6 单元 = 36 单元 / 423 词，两级展开，预览复用 buildStandaloneHtml，去工作台自制入口。L1 check/build exit 0；L2 npm test 833 全绿（新增 pages.test.js）；L3 5 截图 + 12 期望、导航三向可达、Console 零 Error；codex 独立验证 VERDICT 通过、阻断 0（docs/reviews/W-P3-verify.md）。owner 批准合并，main `80e7e83`，已推送本地 bare 镜像；合并后 main 复跑 check OK、833 passed、build 成功。worktree 与分支已清理。
+- 与预期的偏差：验证 worker 首次启动撞 WorkBuddy 额度（默认 glm-5.3-flash 不可用），停掉后改用 maas/xing4.1-preview 重派跑通；未改动交付物。
+- 收敛还是振荡：收敛。P3 一次通过，无返工。
+- 下一手：无。W-003 完成标准（三页可用 + owner 验收）达成，item 17 收口关闭，W 全部完成。
