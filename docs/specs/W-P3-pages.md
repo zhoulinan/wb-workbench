@@ -8,7 +8,7 @@
 - 基线：main `0e68909`（含 W-003r 视觉重建，构建/测试全绿）
 - 执行 Agent：claude（视觉层，沿 W-003r 分工；待 owner 在规格批准时确认）
 - 独立验证 Agent：codex（须与执行者不同）
-- 合并方式：owner 明确批准后由协调员合并；executor 不得合并、不得 push 受保护分支
+- 合并方式：owner 明确批准后由Orchestrator合并；executor 不得合并、不得 push 受保护分支
 - 需求来源：owner「继续 P3」+ W 约束（三页、只做 PEP 三四五年级、无会员/登录/注册）
 - 观局卡：`docs/specs/W-P3-guanju.md`（结论：进，先规格后派发）
 
@@ -66,7 +66,7 @@
 ## 授权范围
 
 允许修改：
-- `src/**`、`index.html`、`tests/**`、`tools/**`、`docs/reviews/**`、`docs/specs/W-P3-*`（本规格与观局卡由协调员提交）
+- `src/**`、`index.html`、`tests/**`、`tools/**`、`docs/reviews/**`、`docs/specs/W-P3-*`（本规格与观局卡由Orchestrator提交）
 - 可新增页面入口文件（home/download 的 html 或路由模块）
 
 禁止修改：
@@ -82,7 +82,7 @@
 - **L1 静态**：`npm run check`、`npm run build` 退出码 0；三页构建产物齐全。
 - **L2 逻辑**：`npm test` 全绿；新增导航/页面数据读取的单元测试（下载页 36 单元与 pep.json 一致、单元名非空）。
 - **L3 运行态**：三页截图（首页/下载页/工作台）；导航三向可达；下载页册次展开、单元列表正确；Console 零 Error。
-- **判断**：三页可用 + 协调员并排判定 + codex 复核通过 + owner 验收。
+- **判断**：三页可用 + Orchestrator并排判定 + codex 复核通过 + owner 验收。
 
 ## 证据要求
 

@@ -8,7 +8,7 @@
 - 基线：main `38f20b2`（W-003 分支 `zhoulinan/w003-p1` @ `7746ab3` 保留待对照，不合并）
 - 执行 Agent：claude（视觉层）；pi 仅承接后续功能层小修
 - 独立验证 Agent：codex（须与执行者不同）
-- 合并方式：owner 明确批准后由协调员合并；executor 不得合并、不得 push 受保护分支
+- 合并方式：owner 明确批准后由Orchestrator合并；executor 不得合并、不得 push 受保护分支
 - 需求来源：owner 2026-12-11 决定「A1 / 允许安装 / 视觉层换 Claude」，依据 `docs/reviews/W-003-reference-teardown.md`
 - 观局卡：`docs/specs/W-003r-guanju.md`（15 分钟判断，结论：进；冻结 62b743c，先补独立验证）
 
@@ -101,7 +101,7 @@
 - **L1 静态**：`npm run check`、`npm run build` 退出码 0；导出 HTML 可离线打开。
 - **L2 逻辑**：`npm test` 全绿；新增字号/几何计算与参数映射的单元测试。
 - **L3 运行态**：8 张 1920×1080 截图；逐区块与参考帧并排；Console 零 Error；三版式、5 组参数、语音选择逐项可用。
-- **判断**：上表量值达标 + 协调员并排判定"无阻断差距" + codex 复核通过。
+- **判断**：上表量值达标 + Orchestrator并排判定"无阻断差距" + codex 复核通过。
 
 ## 证据要求
 

@@ -5,7 +5,7 @@
 - **完成**（M1 素材线 / M2 卡片排版 / M3 工作台参数 / M4 验收截图与并排图）
 - **2026-12-12 owner 二轮修正完成**：重渲明亮舞台底板（两侧/顶部补光、座椅蓝紫提亮、侧墙左蓝右灰）、确认 Andika Bold、重拍指定定帧与并排图
 - 代码提交：`3404d1a` + `78cbd7f`；报告提交 `bde2d92`；二轮修正提交号见 worker_done（分支未 push）
-- 合并前置：本分支已按协调员指示本地 `git merge zhoulinan/w003-p1`（`3e93c35`），p1 分支未改动、未 push。
+- 合并前置：本分支已按Orchestrator指示本地 `git merge zhoulinan/w003-p1`（`3e93c35`），p1 分支未改动、未 push。
 
 ## Worktree
 
@@ -126,7 +126,7 @@ node tools/shoot.mjs    # 8 张定帧 + 2 张并排 + 离线导出
 
 ## 下一位 Agent 需要注意
 
-- 本分支 **未 push**、未合并；请协调员/codex 在本 worktree 复核后再决定合并。
+- 本分支 **未 push**、未合并；请Orchestrator/codex 在本 worktree 复核后再决定合并。
 - 验证重点：`docs/reviews/shots/` 8 张定帧与 2 张并排图；`npm test` 801 条；`node tools/shoot.mjs` 零 Console 错误；导出 HTML 用 `file://` 打开。
 - 若需改回规格表原值（中文 8–10%、线宽默认 10），只需调整 `src/render/geometry.js` 的 `MEANING_LAYOUT.fontPx` 与 `src/themes.js` 的 `params.lineWidth`，并同步 `tests/geometry.test.js`。
 - `window.__wbDebug` 仅存在于工作台入口，不进入导出 HTML。
